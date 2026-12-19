@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import HomePage    from './pages/HomePage'
 import LoginPage   from './pages/LoginPage'
@@ -9,7 +9,8 @@ import Volunteers  from './pages/Volunteers'
 import Deliveries  from './pages/Deliveries'
 import Sidebar     from './components/Sidebar'
 import Navbar      from './components/Navbar'
-import { getAccount, setAccessToken } from './services/api'
+import { getAccount, setAccessToken, setUnauthorizedHandler } from './services/api'
+import { clearSession, loadSession, saveSession } from './services/auth'
 
 export default function App() {
   const [screen,     setScreen]     = useState('home')   // 'home' | 'login' | 'app'
@@ -17,35 +18,87 @@ export default function App() {
   const [user,       setUser]       = useState(null)
   const [collapsed,  setCollapsed]  = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [expiresAt, setExpiresAt] = useState(0)
+  const [expiresAt,  setExpiresAt]  = useState(0)
+  const [restoring,  setRestoring]  = useState(() => Boolean(loadSession()))
 
-  const handleLogin = async ({ token, expiresIn }) => {
-    setAccessToken(token)
-    try {
-      const account = await getAccount()
-      setRole(account.role)
-      setUser(account)
-      setExpiresAt(Date.now() + expiresIn * 1000)
-      setScreen('app')
-    } catch (err) {
-      setAccessToken(null)
-      throw err
-    }
-  }
-
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
+    clearSession()
     setAccessToken(null)
     setExpiresAt(0)
     setRole(null)
     setUser(null)
     setScreen('home')
+  }, [])
+
+  const handleLogin = async ({ token, expiresIn }) => {
+    const nextExpiresAt = Date.now() + expiresIn * 1000
+    setAccessToken(token)
+    try {
+      const account = await getAccount()
+      saveSession({ token, expiresAt: nextExpiresAt })
+      setRole(account.role)
+      setUser(account)
+      setExpiresAt(nextExpiresAt)
+      setScreen('app')
+    } catch (err) {
+      clearSession()
+      setAccessToken(null)
+      throw err
+    }
   }
+
+  // Restore saved session on page refresh and re-verify role/account with the backend.
+  useEffect(() => {
+    const session = loadSession()
+    if (!session) {
+      setRestoring(false)
+      return
+    }
+
+    let cancelled = false
+    setAccessToken(session.token)
+    getAccount()
+      .then(account => {
+        if (cancelled) return
+        setRole(account.role)
+        setUser(account)
+        setExpiresAt(session.expiresAt)
+        setScreen('app')
+      })
+      .catch(() => {
+        if (cancelled) return
+        clearSession()
+        setAccessToken(null)
+        setScreen('home')
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false)
+      })
+
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(handleLogout)
+    return () => setUnauthorizedHandler(null)
+  }, [handleLogout])
 
   useEffect(() => {
     if (!expiresAt) return
     const timer = setTimeout(handleLogout, Math.max(0, expiresAt - Date.now()))
     return () => clearTimeout(timer)
-  }, [expiresAt])
+  }, [expiresAt, handleLogout])
+
+  if (restoring) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-gray-500">
+          <div className="w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
+          <span className="font-sans text-sm">Restoring your session…</span>
+        </div>
+      </div>
+    )
+  }
 
   if (screen === 'home') {
     return <HomePage onGetStarted={() => setScreen('login')} />
