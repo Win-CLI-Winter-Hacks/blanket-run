@@ -39,7 +39,7 @@ For a manual Amplify update, run `npm run build` with that Vite variable, zip th
 
 Connect Amplify Hosting to `Win-CLI-Winter-Hacks/blanket-run` and select `main`. Grant the regional AWS Amplify GitHub App access to that repository. The repository's root `amplify.yml` installs and builds the React app in `frontend` and publishes `frontend/dist`.
 
-In Amplify, set `VITE_API_BASE_URL` to the API Gateway base URL. Enable automatic builds for `main` and keep the SPA rewrite. A new Amplify branch gets its own URL. Use that exact origin as `FRONTEND_ORIGIN` when deploying the API if it differs from the existing dev frontend.
+In Amplify, set `VITE_API_BASE_URL` to the API Gateway base URL. Enable automatic builds for `main` and keep the SPA rewrite. The organization-connected frontend is `https://main.d300oaxv0vl0gw.amplifyapp.com`. The `dev` API allows both this origin and the original manual dev frontend. Set `FRONTEND_ORIGIN` if you move the organization-connected frontend to another domain.
 
 ## Verify the flow
 

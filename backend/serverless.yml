@@ -2,10 +2,15 @@ service: blanket-run-backend
 frameworkVersion: '4'
 configValidationMode: error
 
-stages:
-  dev:
-    params:
-      frontendOrigin: https://dev.d11fh2moni0f10.amplifyapp.com
+custom:
+  frontendOrigins:
+    default:
+      - http://localhost:5173
+      - ${env:FRONTEND_ORIGIN, 'http://127.0.0.1:5173'}
+    dev:
+      - http://localhost:5173
+      - https://dev.d11fh2moni0f10.amplifyapp.com
+      - ${env:FRONTEND_ORIGIN, 'https://main.d300oaxv0vl0gw.amplifyapp.com'}
 
 provider:
   name: aws
@@ -27,9 +32,7 @@ provider:
         audience:
           - { Ref: AccountsClient }
     cors:
-      allowedOrigins:
-        - http://localhost:5173
-        - ${env:FRONTEND_ORIGIN, param:frontendOrigin, 'http://127.0.0.1:5173'}
+      allowedOrigins: ${self:custom.frontendOrigins.${sls:stage}, self:custom.frontendOrigins.default}
       allowedHeaders:
         - Content-Type
         - Authorization
