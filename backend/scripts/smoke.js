@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 
-async function smoke(request, volunteerId) {
+async function smoke(request) {
   const tag = randomUUID();
   const donation = await request('POST', '/donations', 201, {
     centreId: 'smoke-centre',
@@ -18,8 +18,16 @@ async function smoke(request, volunteerId) {
     priority: 'High',
   });
   const claim = {
-    donationId: donation.donationId, shelterId: shelter.shelterId, volunteerId, quantity: 8,
+    donationId: donation.donationId, shelterId: shelter.shelterId, quantity: 8,
   };
+  await request('PATCH', '/donations/' + donation.donationId, 200, {
+    centreId: donation.centreId, centreName: 'Updated Demo Centre',
+    location: donation.location, quantity: 10,
+  });
+  await request('PATCH', '/shelters/' + shelter.shelterId, 200, {
+    name: shelter.name, location: shelter.location,
+    requiredBlankets: 20, requiredJackets: 0, priority: 'Medium',
+  });
   const plan = await request('GET', '/allocations/recommendations', 200);
   assert.equal(plan.success, true);
   assert.equal(plan.isReservation, false);
@@ -51,6 +59,14 @@ async function smoke(request, volunteerId) {
     ...claim, deliveryId: winner.deliveryId, quantity: 1,
   });
   await counts(2, 8, 0, 8, 0);
+  await request('PATCH', '/donations/' + donation.donationId, 409, {
+    centreId: donation.centreId, centreName: donation.centreName,
+    location: donation.location, quantity: 7,
+  });
+  await request('PATCH', '/shelters/' + shelter.shelterId, 409, {
+    name: shelter.name, location: shelter.location,
+    requiredBlankets: 7, requiredJackets: 0, priority: 'Medium',
+  });
 
   const cancel = { deliveryId: winner.deliveryId, status: 'cancelled' };
   await request('PATCH', '/deliveries/status', 200, cancel);
@@ -72,7 +88,7 @@ async function smoke(request, volunteerId) {
   await request('POST', '/deliveries/claim', 409, excess);
   await counts(2, 0, 8, 0, 8);
 
-  await request('POST', '/deliveries/claim', 404, {
+  await request('POST', '/deliveries/claim', 403, {
     ...claim, deliveryId: randomUUID(), volunteerId: randomUUID(), quantity: 1,
   });
   await counts(2, 0, 8, 0, 8);
@@ -92,23 +108,36 @@ async function smoke(request, volunteerId) {
   assert.equal(attempts.filter((result) => result.status === 'claimed').length, 1);
   assert.equal(attempts.filter((result) => result.error?.code === 'CLAIM_CONFLICT').length, 1);
   await counts(1, 1, 8, 0, 8);
-  console.log('Passed concurrent stock and demand claims, retries, cancellation and completion.');
+  console.log('Passed authenticated claims, edit guards, retries, cancellation and completion.');
 }
 
 async function main() {
-  const [url, volunteerId] = process.argv.slice(2);
-  if (!url || !volunteerId) throw new Error('Usage: node scripts/smoke.js <api-url> <volunteer-id>');
+  const [url] = process.argv.slice(2);
+  const admin = process.env.BLANKET_RUN_ADMIN_TOKEN;
+  const volunteer = process.env.BLANKET_RUN_VOLUNTEER_TOKEN;
+  if (!url || !admin || !volunteer) {
+    throw new Error('Set BLANKET_RUN_ADMIN_TOKEN and BLANKET_RUN_VOLUNTEER_TOKEN, then run node scripts/smoke.js <api-url>.');
+  }
   const base = url.replace(/\/$/, '');
+  const anonymous = await fetch(base + '/donations');
+  assert.equal(anonymous.status, 401);
+  const denied = await fetch(base + '/donations', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + volunteer, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(denied.status, 403);
   await smoke(async (method, path, expected, body) => {
+    const token = path.startsWith('/deliveries') ? volunteer : admin;
     const response = await fetch(base + path, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(body),
     });
     const data = await response.json();
     assert.ok([expected].flat().includes(response.status), `${method} ${path}: ${response.status} ${JSON.stringify(data)}`);
     return data;
-  }, volunteerId);
+  });
 }
 
 if (require.main === module) {

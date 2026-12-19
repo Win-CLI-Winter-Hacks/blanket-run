@@ -15,11 +15,19 @@ provider:
       mode: perFunction
   httpApi:
     payload: '2.0'
+    authorizers:
+      accounts:
+        identitySource: $request.header.Authorization
+        issuerUrl: { Fn::GetAtt: [AccountsPool, ProviderURL] }
+        audience:
+          - { Ref: AccountsClient }
     cors:
       allowedOrigins:
-        - ${env:FRONTEND_ORIGIN, 'http://localhost:5173'}
+        - http://localhost:5173
+        - ${env:FRONTEND_ORIGIN, 'http://127.0.0.1:5173'}
       allowedHeaders:
         - Content-Type
+        - Authorization
         - Idempotency-Key
       allowedMethods:
         - GET
@@ -33,10 +41,27 @@ provider:
     DELIVERIES_TABLE: { Ref: DeliveriesTable }
 
 functions:
+  authConfig:
+    handler: src/handlers/auth.config
+    environment:
+      AUTH_CLIENT_ID: { Ref: AccountsClient }
+    events:
+      - httpApi: 'GET /auth/config'
+
+  account:
+    handler: src/handlers/auth.me
+    events:
+      - httpApi:
+          method: GET
+          path: /auth/me
+          authorizer: accounts
   createDonation:
     handler: src/handlers/donations.create
     events:
-      - httpApi: 'POST /donations'
+      - httpApi:
+          method: POST
+          path: /donations
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -48,7 +73,10 @@ functions:
   getDonations:
     handler: src/handlers/donations.list
     events:
-      - httpApi: 'GET /donations'
+      - httpApi:
+          method: GET
+          path: /donations
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -57,10 +85,28 @@ functions:
             Resource:
               - Fn::GetAtt: [DonationsTable, Arn]
 
+  editDonation:
+    handler: src/handlers/donations.update
+    events:
+      - httpApi:
+          method: PATCH
+          path: /donations/{donationId}
+          authorizer: accounts
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+
   createShelter:
     handler: src/handlers/shelters.create
     events:
-      - httpApi: 'POST /shelters'
+      - httpApi:
+          method: POST
+          path: /shelters
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -72,7 +118,10 @@ functions:
   getShelters:
     handler: src/handlers/shelters.list
     events:
-      - httpApi: 'GET /shelters'
+      - httpApi:
+          method: GET
+          path: /shelters
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -81,10 +130,28 @@ functions:
             Resource:
               - Fn::GetAtt: [SheltersTable, Arn]
 
+  editShelter:
+    handler: src/handlers/shelters.update
+    events:
+      - httpApi:
+          method: PATCH
+          path: /shelters/{shelterId}
+          authorizer: accounts
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+            Resource:
+              - Fn::GetAtt: [SheltersTable, Arn]
+
   getDeliveries:
     handler: src/handlers/deliveries.list
     events:
-      - httpApi: 'GET /deliveries'
+      - httpApi:
+          method: GET
+          path: /deliveries
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -96,7 +163,10 @@ functions:
   claimDelivery:
     handler: src/handlers/deliveries.claim
     events:
-      - httpApi: 'POST /deliveries/claim'
+      - httpApi:
+          method: POST
+          path: /deliveries/claim
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -106,25 +176,24 @@ functions:
               - Fn::GetAtt: [DonationsTable, Arn]
               - Fn::GetAtt: [SheltersTable, Arn]
               - Fn::GetAtt: [DeliveriesTable, Arn]
-              - Fn::GetAtt: [VolunteersTable, Arn]
           - Effect: Allow
             Action: dynamodb:UpdateItem
             Resource:
               - Fn::GetAtt: [DonationsTable, Arn]
               - Fn::GetAtt: [SheltersTable, Arn]
+              - Fn::GetAtt: [VolunteersTable, Arn]
           - Effect: Allow
             Action: dynamodb:PutItem
             Resource:
               - Fn::GetAtt: [DeliveriesTable, Arn]
-          - Effect: Allow
-            Action: dynamodb:ConditionCheckItem
-            Resource:
-              - Fn::GetAtt: [VolunteersTable, Arn]
 
   updateDelivery:
     handler: src/handlers/deliveries.update
     events:
-      - httpApi: 'PATCH /deliveries/status'
+      - httpApi:
+          method: PATCH
+          path: /deliveries/status
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -143,7 +212,10 @@ functions:
   getRecommendations:
     handler: src/handlers/allocations.list
     events:
-      - httpApi: 'GET /allocations/recommendations'
+      - httpApi:
+          method: GET
+          path: /allocations/recommendations
+          authorizer: accounts
     iam:
       role:
         statements:
@@ -154,7 +226,48 @@ functions:
               - Fn::GetAtt: [SheltersTable, Arn]
 
 resources:
+  Outputs:
+    AccountsPoolId:
+      Value: { Ref: AccountsPool }
+    AccountsClientId:
+      Value: { Ref: AccountsClient }
   Resources:
+    AccountsPool:
+      Type: AWS::Cognito::UserPool
+      DeletionPolicy: Retain
+      Properties:
+        UserPoolName: ${self:service}-${sls:stage}
+        AdminCreateUserConfig:
+          AllowAdminCreateUserOnly: true
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 12
+            RequireLowercase: true
+            RequireUppercase: true
+            RequireNumbers: true
+            RequireSymbols: true
+    AccountsClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        UserPoolId: { Ref: AccountsPool }
+        GenerateSecret: false
+        PreventUserExistenceErrors: ENABLED
+        EnableTokenRevocation: true
+        ExplicitAuthFlows:
+          - ALLOW_USER_PASSWORD_AUTH
+        AccessTokenValidity: 30
+        TokenValidityUnits:
+          AccessToken: minutes
+    Admins:
+      Type: AWS::Cognito::UserPoolGroup
+      Properties:
+        UserPoolId: { Ref: AccountsPool }
+        GroupName: admins
+    Volunteers:
+      Type: AWS::Cognito::UserPoolGroup
+      Properties:
+        UserPoolId: { Ref: AccountsPool }
+        GroupName: volunteers
     DonationsTable:
       Type: AWS::DynamoDB::Table
       Properties:

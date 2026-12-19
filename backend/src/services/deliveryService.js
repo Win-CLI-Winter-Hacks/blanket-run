@@ -1,4 +1,4 @@
-const { get, tables } = require('../config/aws');
+const { tables } = require('../config/aws');
 const donations = require('../repositories/donationRepository');
 const shelters = require('../repositories/shelterRepository');
 const deliveries = require('../repositories/deliveryRepository');
@@ -25,7 +25,7 @@ function replay(existing, claim) {
   return { delivery: existing, replay: true };
 }
 
-async function claim(data, key) {
+async function claim(data, key, volunteerName) {
   const deliveryId = text(data.deliveryId ?? key, 'deliveryId or Idempotency-Key', 128);
   if (key !== undefined && text(key, 'Idempotency-Key', 128) !== deliveryId) {
     throw invalid('deliveryId and Idempotency-Key must match when both are supplied.');
@@ -67,10 +67,12 @@ async function claim(data, key) {
         ':q': q, ':zero': 0, ':need': need, ':done': done, ':minNeed': done + q, ':limit': need - done - q,
       },
     } },
-    { ConditionCheck: {
+    { Update: {
       TableName: tables.volunteers,
       Key: { volunteerId },
-      ConditionExpression: 'attribute_exists(volunteerId)',
+      UpdateExpression: 'SET #name = if_not_exists(#name, :name)',
+      ExpressionAttributeNames: { '#name': 'name' },
+      ExpressionAttributeValues: { ':name': volunteerName },
     } },
     { Put: {
       TableName: tables.deliveries,
@@ -80,24 +82,23 @@ async function claim(data, key) {
   ]);
   if (saved) return { delivery, replay: false };
 
-  const [duplicate, volunteer, currentDonation, currentShelter] = await Promise.all([
+  const [duplicate, currentDonation, currentShelter] = await Promise.all([
     deliveries.get(deliveryId),
-    get(tables.volunteers, { volunteerId }),
     donations.get(donationId),
     shelters.get(shelterId),
   ]);
   if (duplicate) return replay(duplicate, input);
-  if (!volunteer) throw missing('Volunteer');
   if (!currentDonation) throw missing('Donation');
   if (!currentShelter) throw missing('Shelter');
   throw conflict('CLAIM_CONFLICT', 'Stock or shelter demand changed, or the requested quantity is unavailable.');
 }
 
-async function update(data) {
+async function update(data, user) {
   const deliveryId = text(data.deliveryId, 'deliveryId', 128);
   const status = choice(data.status, 'status', ['cancelled', 'delivered']);
   const delivery = await deliveries.get(deliveryId);
   if (!delivery) throw missing('Delivery');
+  if (user.role !== 'admin' && delivery.volunteerId !== user.userId) throw missing('Delivery');
   if (delivery.status !== 'claimed') {
     throw conflict('INVALID_TRANSITION', 'Only claimed deliveries can change status.');
   }

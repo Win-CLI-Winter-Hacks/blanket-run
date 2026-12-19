@@ -1,34 +1,40 @@
-# Member 2 manual checklist
+# Blanket Run setup
 
-1. Sign in to the team's AWS sandbox using your approved AWS CLI profile. In PowerShell, set `$env:AWS_PROFILE` to that profile and run `aws sts get-caller-identity` to confirm the account. Your deployment identity needs permission to provision the stack. Use the same AWS region throughout.
-2. From `backend`, run `npm ci` and `npx serverless login`. Set the frontend origin and deploy. Use the exact Amplify origin if it's ready, or use the local frontend origin for your first run.
+## Deploy the API
 
-   ```powershell
-   $env:FRONTEND_ORIGIN = 'http://localhost:5173'
-   npm run deploy -- --stage dev --region ap-southeast-2
-   ```
+Sign in to the team AWS sandbox and to Serverless Framework. Confirm your AWS profile with `aws sts get-caller-identity`. From `backend` run:
 
-   The stack creates the API, eight Lambda functions, their execution roles and four DynamoDB tables. Copy the API base URL from the deployment output. This is a demo API with public routes, so use sample data in the sandbox.
+```powershell
+npm ci
+npx serverless login
+npm run deploy -- --stage dev --region ap-southeast-2
+```
 
-   Run `npm ci` again before deploying updates to the allocation engine. The backend installs a copy of that local package for Lambda.
+The deployment creates the API, DynamoDB tables, and an invite-only Cognito user pool. Use the stack outputs `HttpApiUrl` and `AccountsPoolId` for the next steps. Run `npm ci` again before deploying changes to the local allocation engine dependency.
 
-3. In DynamoDB, open **Explore items** for `blanket-run-backend-dev-volunteers` in the deployment region. Create the following sample record in JSON view with DynamoDB JSON enabled.
+## Invite team accounts
 
-   ```json
-   {
-     "volunteerId": {"S": "demo-volunteer"},
-     "name": {"S": "Demo Volunteer"},
-     "contact": {"S": "demo@example.com"},
-     "availability": {"BOOL": true}
-   }
-   ```
+1. In the AWS console, open the stack's Cognito user pool and create each teammate's user with a temporary password. Share the invite privately.
+2. Add each user to the `admins` or `volunteers` group. An account without either group cannot access application data.
+3. Tell users to sign in with their Cognito username and change their temporary password on first sign-in.
+4. Use an admin account to create or edit donations and shelters. Sign in as a volunteer to claim and deliver. A volunteer record is created automatically when their first claim succeeds.
 
-4. Run the smoke test from `backend` using the API Gateway URL. It creates fresh demo records, submits simultaneous claims, checks the losing response, verifies cancellation and completion, and checks duplicate requests.
+The login expires after 30 minutes. Reloading the page clears the in-memory session. Deliveries created before Cognito are visible to administrators.
 
-   ```powershell
-   node scripts/smoke.js 'https://YOUR_API_ID.execute-api.ap-southeast-2.amazonaws.com' demo-volunteer
-   ```
+## Run the frontend locally
 
-5. Open CloudWatch Logs and DynamoDB during the demo. Show one successful claim and one rejected claim, then show the inventory and shelter counts after cancellation or completion.
-6. Give Members 1 and 3 the base URL, volunteer ID and [API contract](api-documentation.md). Ask Member 1 for the deployed Amplify origin, set it in `FRONTEND_ORIGIN`, and redeploy. Verify the workflow together from the deployed frontend.
-7. Open a pull request from your fork's `aws-backend` branch into the team repository's `main`.
+From `frontend` run:
+
+```powershell
+npm ci
+$env:VITE_API_BASE_URL = 'https://YOUR_API_ID.execute-api.ap-southeast-2.amazonaws.com'
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Open `http://localhost:5173`. Sign in with a Cognito account from the same API stack. For a hosted build, set the same Vite variable at build time. Set `FRONTEND_ORIGIN` to the hosted frontend's exact origin before deploying the API.
+
+For a manual Amplify update, run `npm run build` with that Vite variable, zip the **contents** of `frontend/dist`, and deploy the ZIP to your Amplify branch. Keep the SPA rewrite to `/index.html` so direct links like `/deliveries` load.
+
+## Verify the flow
+
+The smoke test accepts Cognito **access tokens** for one administrator and one volunteer through `BLANKET_RUN_ADMIN_TOKEN` and `BLANKET_RUN_VOLUNTEER_TOKEN`. Keep tokens out of source files and logs. From `backend` run `node scripts/smoke.js <api-base-url>`. It creates sample records in the target stack.

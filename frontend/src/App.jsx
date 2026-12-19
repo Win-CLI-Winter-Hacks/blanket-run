@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import HomePage    from './pages/HomePage'
 import LoginPage   from './pages/LoginPage'
@@ -9,6 +9,7 @@ import Volunteers  from './pages/Volunteers'
 import Deliveries  from './pages/Deliveries'
 import Sidebar     from './components/Sidebar'
 import Navbar      from './components/Navbar'
+import { getAccount, setAccessToken } from './services/api'
 
 export default function App() {
   const [screen,     setScreen]     = useState('home')   // 'home' | 'login' | 'app'
@@ -16,18 +17,35 @@ export default function App() {
   const [user,       setUser]       = useState(null)
   const [collapsed,  setCollapsed]  = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [expiresAt, setExpiresAt] = useState(0)
 
-  const handleLogin = (selectedRole, userData) => {
-    setRole(selectedRole)
-    setUser(userData)
-    setScreen('app')
+  const handleLogin = async ({ token, expiresIn }) => {
+    setAccessToken(token)
+    try {
+      const account = await getAccount()
+      setRole(account.role)
+      setUser(account)
+      setExpiresAt(Date.now() + expiresIn * 1000)
+      setScreen('app')
+    } catch (err) {
+      setAccessToken(null)
+      throw err
+    }
   }
 
   const handleLogout = () => {
+    setAccessToken(null)
+    setExpiresAt(0)
     setRole(null)
     setUser(null)
     setScreen('home')
   }
+
+  useEffect(() => {
+    if (!expiresAt) return
+    const timer = setTimeout(handleLogout, Math.max(0, expiresAt - Date.now()))
+    return () => clearTimeout(timer)
+  }, [expiresAt])
 
   if (screen === 'home') {
     return <HomePage onGetStarted={() => setScreen('login')} />
@@ -65,7 +83,7 @@ export default function App() {
                   <Route path="/shelters"  element={<Shelters />} />
                 </>
               )}
-              <Route path="/volunteers" element={<Volunteers />} />
+              <Route path="/volunteers" element={<Volunteers canClaim={role === 'volunteer'} />} />
               <Route path="/deliveries" element={<Deliveries />} />
               <Route path="*"           element={<Navigate to={defaultRoute} replace />} />
             </Routes>
