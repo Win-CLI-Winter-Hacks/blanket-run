@@ -2,6 +2,11 @@ service: blanket-run-backend
 frameworkVersion: '4'
 configValidationMode: error
 
+stages:
+  dev:
+    params:
+      frontendOrigin: https://dev.d11fh2moni0f10.amplifyapp.com
+
 provider:
   name: aws
   runtime: nodejs22.x
@@ -24,7 +29,7 @@ provider:
     cors:
       allowedOrigins:
         - http://localhost:5173
-        - ${env:FRONTEND_ORIGIN, 'http://127.0.0.1:5173'}
+        - ${env:FRONTEND_ORIGIN, param:frontendOrigin, 'http://127.0.0.1:5173'}
       allowedHeaders:
         - Content-Type
         - Authorization

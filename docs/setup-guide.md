@@ -31,7 +31,7 @@ $env:VITE_API_BASE_URL = 'https://YOUR_API_ID.execute-api.ap-southeast-2.amazona
 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Open `http://localhost:5173`. Sign in with a Cognito account from the same API stack. For a hosted build, set the same Vite variable at build time. Set `FRONTEND_ORIGIN` to the hosted frontend's exact origin before deploying the API.
+Open `http://localhost:5173`. Sign in with a Cognito account from the same API stack. For a hosted build, set the same Vite variable at build time. The `dev` API allows the existing Amplify origin by default. Set `FRONTEND_ORIGIN` before deploying if you use a different frontend origin.
 
 For a manual Amplify update, run `npm run build` with that Vite variable, zip the **contents** of `frontend/dist`, and deploy the ZIP to your Amplify branch. Keep the SPA rewrite to `/index.html` so direct links like `/deliveries` load.
 
