@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Lightbulb, AlertCircle, Users, PackageOpen, ArrowRight, MapPin, Search } from 'lucide-react'
 import { apiMessage, getDonations, getShelters, getAllocationPlan, getDeliveries, claimDelivery } from '../services/api'
-import { cleanDisplayName } from '../utils/display'
+import { cleanDisplayName, formatItemCount } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_META = {
@@ -69,12 +69,13 @@ export default function Volunteers({ canClaim }) {
 
   // ── Filtering ────────────────────────────────────────────────────────────────
   const filtered = enriched.filter(r => {
-    const priority    = r.shelter?.priority || ''
-    const centreName  = r.donation?.centreName || r.centreName || ''
-    const shelterName = r.shelter?.name || r.shelterName || ''
+    const priority    = r.shelter?.priority || r.priority || ''
+    const centreName  = cleanDisplayName(r.donation?.centreName || r.centreName, '').toLowerCase()
+    const shelterName = cleanDisplayName(r.shelter?.name || r.shelterName, '').toLowerCase()
+    const q           = search.trim().toLowerCase()
     const matchType     = !filterType     || r.itemType === filterType
     const matchPriority = !filterPriority || priority   === filterPriority
-    const matchSearch   = !search         || centreName.toLowerCase().includes(search.toLowerCase()) || shelterName.toLowerCase().includes(search.toLowerCase())
+    const matchSearch   = !q              || centreName.includes(q) || shelterName.includes(q)
     return matchType && matchPriority && matchSearch
   })
 
@@ -127,7 +128,7 @@ export default function Volunteers({ canClaim }) {
           <summary className="cursor-pointer font-medium">Unmet shelter demand</summary>
           <ul className="mt-2 space-y-1">
             {unmet.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
-              {cleanDisplayName(row.shelterName, 'Shelter')}: {row.remainingRequirement} {row.itemType}(s) still needed
+              {cleanDisplayName(row.shelterName, 'Shelter')}: {formatItemCount(row.remainingRequirement, row.itemType)} still needed
             </li>)}
           </ul>
         </details>
@@ -137,7 +138,7 @@ export default function Volunteers({ canClaim }) {
           <summary className="cursor-pointer font-medium">Shelter requirements to review</summary>
           <ul className="mt-2 space-y-1">
             {flags.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
-              {cleanDisplayName(row.shelterName, 'Shelter')}: {row.message}
+              {cleanDisplayName(row.shelterName, 'Shelter')}: {cleanDisplayName(row.message, 'Review required.')}
             </li>)}
           </ul>
         </details>
@@ -302,7 +303,7 @@ export default function Volunteers({ canClaim }) {
                     <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
                       <span className="text-xs text-gray-500">Quantity to deliver</span>
                       <span className="text-lg font-bold text-primary-700">
-                        {rec.quantity} <span className="text-xs font-normal text-gray-400">{rec.itemType}s</span>
+                        {rec.quantity} <span className="text-xs font-normal text-gray-400">{rec.quantity === 1 ? rec.itemType : `${rec.itemType}s`}</span>
                       </span>
                     </div>
 

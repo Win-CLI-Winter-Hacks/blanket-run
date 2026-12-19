@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { cleanDisplayName } from '../utils/display'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000',
@@ -34,4 +35,5 @@ export const updateDeliveryStatus = (data)  => api.patch('/deliveries/status', d
 export const getAllocationPlan = () => data(api.get('/allocations/recommendations'))
 export const getRecommendations = () => getAllocationPlan().then(plan => plan.recommendations)
 
-export const apiMessage = (err, fallback) => err.response?.data?.error?.message || fallback
+export const apiMessage = (err, fallback) =>
+  cleanDisplayName(err.response?.data?.error?.message, fallback)

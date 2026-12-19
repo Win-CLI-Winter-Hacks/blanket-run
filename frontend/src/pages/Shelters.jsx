@@ -64,7 +64,8 @@ export default function Shelters() {
 
   // ── Filtering ────────────────────────────────────────────────────────────────
   const filtered = shelters.filter(s => {
-    const matchSearch   = !search         || s.name.toLowerCase().includes(search.toLowerCase()) || s.location.toLowerCase().includes(search.toLowerCase())
+    const q             = search.trim().toLowerCase()
+    const matchSearch   = !q || cleanDisplayName(s.name, '').toLowerCase().includes(q) || cleanDisplayName(s.location, '').toLowerCase().includes(q)
     const matchPriority = !filterPriority || s.priority === filterPriority
     return matchSearch && matchPriority
   })

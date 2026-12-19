@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import StatCard from '../components/StatCard'
 import { apiMessage, getDonations, getShelters, getDeliveries, getRecommendations } from '../services/api'
-import { cleanDisplayName, formatItemLabel } from '../utils/display'
+import { cleanDisplayName, formatItemCount, formatItemLabel } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_BADGE = {
@@ -75,12 +75,12 @@ export default function Dashboard() {
     ...donations.map(d => ({
       time: d.createdAt,
       type: 'donation',
-      label: `${cleanDisplayName(d.centreName, 'Collection Centre')} added ${d.totalQuantity} ${formatItemLabel(d.itemType).toLowerCase()}s`,
+      label: `${cleanDisplayName(d.centreName, 'Collection Centre')} added ${formatItemCount(d.totalQuantity, d.itemType)}`,
     })),
     ...deliveries.map(d => ({
       time: d.updatedAt,
       type: 'delivery',
-      label: `${formatItemLabel(d.itemType)} delivery — ${d.quantity} ${d.quantity === 1 ? 'item' : 'items'}`,
+      label: `${formatItemLabel(d.itemType)} delivery — ${formatItemCount(d.quantity, d.itemType)}`,
       status: d.status,
     })),
   ]
