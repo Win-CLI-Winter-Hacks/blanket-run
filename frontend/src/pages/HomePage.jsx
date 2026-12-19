@@ -248,8 +248,8 @@ export default function HomePage({ onGetStarted }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               {[
                 { name: 'Shankar Soni',    role: 'Frontend',        github: 'https://github.com/Shankar-soni-2006/',          linkedin: 'https://www.linkedin.com/in/shankar-soni-82b246337/' },
-                { name: 'Nishiraj Singh',  role: 'AWS & Backend',   github: 'https://github.com/Win-CLI-Winter-Hacks/blanket-run', linkedin: 'https://www.linkedin.com/in/nishiraj-singh-panwar/' },
-                { name: 'Kunal Solanki',   role: 'Integration',     github: 'https://github.com/Win-CLI-Winter-Hacks/blanket-run', linkedin: 'https://www.linkedin.com/in/kunal-solanki-642220321/' },
+                { name: 'Nishiraj Singh',  role: 'AWS & Backend',   github: 'https://github.com/nishirajsingh', linkedin: 'https://www.linkedin.com/in/nishiraj-singh-panwar/' },
+                { name: 'Kunal Solanki',   role: 'Integration & Allocation Engine',     github: 'https://github.com/kuanlsolanki01', linkedin: 'https://www.linkedin.com/in/kunal-solanki-642220321/' },
               ].map(({ name, role, github, linkedin }) => (
                 <div key={name} className="flex items-center justify-between bg-gray-800 rounded-xl px-4 py-3">
                   <div>
