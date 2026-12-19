@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import {
   ArrowLeft,
@@ -331,7 +332,7 @@ export default function LoginPage({ onLogin, onBack }) {
           </div>
 
           <p className="mt-6 text-center font-sans text-xs text-gray-400">
-            Session stays active for 30 minutes · Reloading clears your sign-in.
+            Session stays active for 30 minutes · Stays signed in on refresh.
           </p>
         </div>
       </section>

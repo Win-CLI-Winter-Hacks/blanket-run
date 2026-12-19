@@ -5,6 +5,45 @@ import {
 } from '@aws-sdk/client-cognito-identity-provider'
 import { getAuthConfig } from './api'
 
+const SESSION_KEY = 'blanket_run_session'
+
+export function saveSession({ token, expiresAt }) {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, expiresAt }))
+  } catch {
+    // Ignore storage errors (e.g., restricted browsing mode) and stay signed in for this page view.
+  }
+}
+
+export function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (
+      typeof parsed?.token !== 'string' ||
+      !parsed.token ||
+      typeof parsed?.expiresAt !== 'number' ||
+      parsed.expiresAt <= Date.now()
+    ) {
+      sessionStorage.removeItem(SESSION_KEY)
+      return null
+    }
+    return { token: parsed.token, expiresAt: parsed.expiresAt }
+  } catch {
+    clearSession()
+    return null
+  }
+}
+
+export function clearSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY)
+  } catch {
+    // Ignore storage cleanup errors.
+  }
+}
+
 export async function startSignIn(username, password) {
   const { region, clientId } = await getAuthConfig()
   const client = new CognitoIdentityProviderClient({ region })
