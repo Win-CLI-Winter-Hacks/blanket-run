@@ -62,8 +62,9 @@ export default function Donations() {
 
   // ── Filtering ────────────────────────────────────────────────────────────────
   const filtered = donations.filter(d => {
+    const q           = search.trim().toLowerCase()
     const matchType   = !filterType || d.itemType === filterType
-    const matchSearch = !search     || d.centreName.toLowerCase().includes(search.toLowerCase()) || d.location?.toLowerCase().includes(search.toLowerCase())
+    const matchSearch = !q || cleanDisplayName(d.centreName, '').toLowerCase().includes(q) || cleanDisplayName(d.location, '').toLowerCase().includes(q)
     return matchType && matchSearch
   })
 
