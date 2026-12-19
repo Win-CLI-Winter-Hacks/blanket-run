@@ -1,9 +1,85 @@
 import { useState, useEffect } from 'react'
-import { ArrowRight, CheckCircle, Menu, X, ChevronRight, Github, Linkedin } from 'lucide-react'
+import {
+  ArrowRight,
+  CheckCircle,
+  Menu,
+  X,
+  ChevronRight,
+  Github,
+  Linkedin,
+  Package,
+  Home,
+  Sparkles,
+  ShieldCheck,
+  Truck,
+  Lock,
+} from 'lucide-react'
 
 const NAV = [
-  { label: 'Features',     href: '#features'    },
+  { label: 'Features',     href: '#features'     },
   { label: 'How It Works', href: '#how-it-works' },
+]
+
+const FEATURES = [
+  {
+    icon: Package,
+    title: 'Donation Inventory',
+    desc: 'Track blankets and jackets across collection centres with live total, available, reserved, and delivered counts.',
+    color: 'bg-primary-50 text-primary-600 border-primary-100',
+  },
+  {
+    icon: Home,
+    title: 'Shelter Needs & Urgency',
+    desc: 'Register shelters with item requirements and High, Medium, or Low priority so urgent needs are handled first.',
+    color: 'bg-blue-50 text-blue-600 border-blue-100',
+  },
+  {
+    icon: Sparkles,
+    title: 'Smart Allocation Engine',
+    desc: 'Deterministic matching recommends item-matched distributions by priority and unmet demand, clearly separate from reservations.',
+    color: 'bg-amber-50 text-amber-600 border-amber-100',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Atomic Pickup Claims',
+    desc: 'Transactional claim validation prevents duplicate volunteer pickups and overselling, keeping available stock non-negative.',
+    color: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+  },
+  {
+    icon: Truck,
+    title: 'Delivery Tracking',
+    desc: 'One-way transitions from claimed to delivered or cancelled update inventory and shelter fulfillment automatically once.',
+    color: 'bg-violet-50 text-violet-600 border-violet-100',
+  },
+  {
+    icon: Lock,
+    title: 'Role-Based Access',
+    desc: 'Amazon Cognito separates administrator and volunteer workflows so every action is scoped to the right account role.',
+    color: 'bg-rose-50 text-rose-600 border-rose-100',
+  },
+]
+
+const STEPS = [
+  {
+    step: '01',
+    title: 'Log Donations',
+    desc: 'Administrators record blankets and jackets from collection centres, making stock immediately available for allocation.',
+  },
+  {
+    step: '02',
+    title: 'Register Shelter Needs',
+    desc: 'Shelters publish required blanket and jacket counts along with urgency levels so critical gaps stand out.',
+  },
+  {
+    step: '03',
+    title: 'Review Recommendations',
+    desc: 'The allocation engine matches like item types, prioritizes high-urgency shelters, and surfaces any unmet demand.',
+  },
+  {
+    step: '04',
+    title: 'Claim & Deliver',
+    desc: 'Volunteers atomically claim available pickups, then mark deliveries complete to fulfill demand or cancel to release stock.',
+  },
 ]
 
 export default function HomePage({ onGetStarted }) {
@@ -22,10 +98,10 @@ export default function HomePage({ onGetStarted }) {
       {/* ══════════════════════════════════════
           NAV
       ══════════════════════════════════════ */}
-      <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 relative ${
+      <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled ? 'bg-white border-b border-gray-200 shadow-sm' : 'bg-white/80 backdrop-blur-lg'
       }`}>
-        <div className="max-w-6xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between relative">
 
           {/* Logo */}
           <a href="#" className="flex items-center gap-2.5 shrink-0">
@@ -190,6 +266,74 @@ export default function HomePage({ onGetStarted }) {
       </section>
 
       {/* ══════════════════════════════════════
+          FEATURES
+      ══════════════════════════════════════ */}
+      <section id="features" className="scroll-mt-16 py-24 px-6 sm:px-10 bg-gray-50 border-t border-gray-100">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mb-14">
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-primary-600 mb-3">
+              Features
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight mb-4">
+              Everything needed to coordinate winter relief
+            </h2>
+            <p className="font-sans text-base text-gray-500 leading-relaxed">
+              Built around one shared source of truth so inventory, shelter demand, recommendations, and volunteer pickups stay in sync.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FEATURES.map(({ icon: Icon, title, desc, color }) => (
+              <div
+                key={title}
+                className="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-md transition-shadow"
+              >
+                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center mb-4 ${color}`}>
+                  <Icon size={20} />
+                </div>
+                <h3 className="font-display text-base font-bold text-gray-900 mb-2">{title}</h3>
+                <p className="font-sans text-sm text-gray-500 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════
+          HOW IT WORKS
+      ══════════════════════════════════════ */}
+      <section id="how-it-works" className="scroll-mt-16 py-24 px-6 sm:px-10 bg-white border-t border-gray-100">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mx-auto text-center mb-14">
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-primary-600 mb-3">
+              How It Works
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight mb-4">
+              From donation drop-off to shelter delivery
+            </h2>
+            <p className="font-sans text-base text-gray-500 leading-relaxed">
+              A reliable four-step workflow backed by deterministic matching and atomic stock reservations.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {STEPS.map(({ step, title, desc }) => (
+              <div
+                key={step}
+                className="bg-gray-50 border border-gray-200 rounded-2xl p-6 flex flex-col"
+              >
+                <span className="font-display text-3xl font-extrabold text-primary-600 mb-4">
+                  {step}
+                </span>
+                <h3 className="font-display text-base font-bold text-gray-900 mb-2">{title}</h3>
+                <p className="font-sans text-sm text-gray-500 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════
           CTA
       ══════════════════════════════════════ */}
       <section className="py-24 px-6 sm:px-10 bg-gray-50 border-t border-gray-100">
@@ -249,7 +393,7 @@ export default function HomePage({ onGetStarted }) {
               {[
                 { name: 'Shankar Soni',    role: 'Frontend',        github: 'https://github.com/Shankar-soni-2006/',          linkedin: 'https://www.linkedin.com/in/shankar-soni-82b246337/' },
                 { name: 'Nishiraj Singh',  role: 'AWS & Backend',   github: 'https://github.com/nishirajsingh', linkedin: 'https://www.linkedin.com/in/nishiraj-singh-panwar/' },
-                { name: 'Kunal Solanki',   role: 'Integration & Allocation Engine',     github: 'https://github.com/kuanlsolanki01', linkedin: 'https://www.linkedin.com/in/kunal-solanki-642220321/' },
+                { name: 'Kunal Solanki',   role: 'Integration & Allocation Engine',     github: 'https://github.com/KunalSolanki01', linkedin: 'https://www.linkedin.com/in/kunal-solanki-642220321/' },
               ].map(({ name, role, github, linkedin }) => (
                 <div key={name} className="flex items-center justify-between bg-gray-800 rounded-xl px-4 py-3">
                   <div>
