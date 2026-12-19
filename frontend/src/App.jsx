@@ -9,6 +9,7 @@ import Volunteers  from './pages/Volunteers'
 import Deliveries  from './pages/Deliveries'
 import Sidebar     from './components/Sidebar'
 import Navbar      from './components/Navbar'
+import BrandLogo   from './components/BrandLogo'
 import { getAccount, setAccessToken, setUnauthorizedHandler } from './services/api'
 import { clearSession, loadSession, saveSession } from './services/auth'
 
@@ -93,7 +94,8 @@ export default function App() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-gray-500">
-          <div className="w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
+          <BrandLogo size={44} className="rounded-xl shadow-md shadow-primary-200" />
+          <div className="w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
           <span className="font-sans text-sm">Restoring your session…</span>
         </div>
       </div>

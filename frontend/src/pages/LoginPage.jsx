@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { finishSignIn, startSignIn } from '../services/auth'
 import { apiMessage } from '../services/api'
+import BrandLogo from '../components/BrandLogo'
 
 const PASSWORD_RULES = [
   { label: 'At least 12 characters', test: (v) => v.length >= 12 },
@@ -107,9 +108,7 @@ export default function LoginPage({ onLogin, onBack }) {
 
         {/* Brand */}
         <div className="relative flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0">
-            <span className="text-white font-display font-extrabold text-sm leading-none">BR</span>
-          </div>
+          <BrandLogo size={40} className="ring-1 ring-white/30 shadow-md rounded-xl" />
           <span className="font-display font-extrabold text-xl tracking-tight">
             Blanket<span className="text-primary-200">Run</span>
           </span>
@@ -173,9 +172,7 @@ export default function LoginPage({ onLogin, onBack }) {
 
           {/* Mobile Brand Mark */}
           <div className="flex lg:hidden items-center gap-2.5 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-primary-600 flex items-center justify-center shrink-0 shadow-sm shadow-primary-200">
-              <span className="text-white font-display font-extrabold text-sm leading-none">BR</span>
-            </div>
+            <BrandLogo size={36} className="shadow-sm shadow-primary-200 rounded-xl" />
             <span className="font-display font-extrabold text-gray-900 text-lg tracking-tight">
               Blanket<span className="text-primary-600">Run</span>
             </span>

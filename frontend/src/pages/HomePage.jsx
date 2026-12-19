@@ -14,6 +14,7 @@ import {
   Truck,
   Lock,
 } from 'lucide-react'
+import BrandLogo from '../components/BrandLogo'
 
 const NAV = [
   { label: 'Features',     href: '#features'     },
@@ -105,9 +106,7 @@ export default function HomePage({ onGetStarted }) {
 
           {/* Logo */}
           <a href="#" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center shrink-0">
-              <span className="text-white font-display font-extrabold text-sm leading-none">BR</span>
-            </div>
+            <BrandLogo size={32} />
             <span className="font-display font-extrabold text-gray-900 text-lg tracking-tight">
               Blanket<span className="text-primary-600">Run</span>
             </span>
@@ -212,7 +211,10 @@ export default function HomePage({ onGetStarted }) {
           <div className="hidden lg:flex flex-col gap-4">
             <div className="bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden">
               <div className="bg-primary-600 px-5 py-3 flex items-center justify-between">
-                <span className="font-display text-sm font-bold text-white">🧣 Blanket Run — Dashboard</span>
+                <span className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                  <BrandLogo size={20} className="ring-1 ring-white/40 rounded-md" />
+                  Blanket Run — Dashboard
+                </span>
                 <span className="flex items-center gap-1.5 font-sans text-xs text-primary-100">
                   <span className="w-1.5 h-1.5 bg-green-300 rounded-full animate-pulse" /> Live
                 </span>
@@ -368,9 +370,7 @@ export default function HomePage({ onGetStarted }) {
           {/* Top row — logo + nav + copyright */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5 pb-8 border-b border-gray-800">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-primary-600 flex items-center justify-center">
-                <span className="text-white font-display font-extrabold text-xs">BR</span>
-              </div>
+              <BrandLogo size={28} />
               <span className="font-display font-bold text-white text-sm">BlanketRun</span>
             </div>
             <div className="flex gap-7">

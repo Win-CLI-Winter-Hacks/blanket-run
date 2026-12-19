@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, PackageOpen, Building2, Users, Truck,
-  ChevronLeft, ChevronRight, X,
+  ChevronLeft, X,
 } from 'lucide-react'
+import BrandLogo from './BrandLogo'
 
 const ALL_LINKS = [
   { to: '/',           label: 'Dashboard',  icon: LayoutDashboard, roles: ['admin']               },
@@ -36,8 +37,8 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
       >
         {/* Logo row — expanded */}
         {!collapsed && (
-          <div className="h-14 flex items-center border-b border-primary-600 px-4 gap-2">
-            <span className="text-xl shrink-0">🧣</span>
+          <div className="h-14 flex items-center border-b border-primary-600 px-4 gap-2.5">
+            <BrandLogo size={28} className="ring-1 ring-white/30" />
             <span className="text-base font-bold tracking-wide whitespace-nowrap flex-1">Blanket Run</span>
             <button
               onClick={() => setCollapsed(true)}
@@ -60,10 +61,10 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
           <div className="h-14 flex items-center justify-center border-b border-primary-600">
             <button
               onClick={() => setCollapsed(false)}
-              className="flex items-center justify-center text-primary-200 hover:text-white hover:bg-primary-600/60 rounded-lg p-1.5 transition-colors"
+              className="flex items-center justify-center rounded-lg p-1 hover:bg-primary-600/60 transition-colors"
               title="Expand sidebar"
             >
-              <ChevronRight size={18} />
+              <BrandLogo size={28} className="ring-1 ring-white/30" />
             </button>
           </div>
         )}
