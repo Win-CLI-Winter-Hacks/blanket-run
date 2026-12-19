@@ -35,6 +35,12 @@ Open `http://localhost:5173`. Sign in with a Cognito account from the same API s
 
 For a manual Amplify update, run `npm run build` with that Vite variable, zip the **contents** of `frontend/dist`, and deploy the ZIP to your Amplify branch. Keep the SPA rewrite to `/index.html` so direct links like `/deliveries` load.
 
+## Deploy automatically from GitHub
+
+Connect Amplify Hosting to `Win-CLI-Winter-Hacks/blanket-run` and select `main`. Grant the regional AWS Amplify GitHub App access to that repository. The repository's root `amplify.yml` installs and builds the React app in `frontend` and publishes `frontend/dist`.
+
+In Amplify, set `VITE_API_BASE_URL` to the API Gateway base URL. Enable automatic builds for `main` and keep the SPA rewrite. A new Amplify branch gets its own URL. Use that exact origin as `FRONTEND_ORIGIN` when deploying the API if it differs from the existing dev frontend.
+
 ## Verify the flow
 
 The smoke test accepts Cognito **access tokens** for one administrator and one volunteer through `BLANKET_RUN_ADMIN_TOKEN` and `BLANKET_RUN_VOLUNTEER_TOKEN`. Keep tokens out of source files and logs. From `backend` run `node scripts/smoke.js <api-base-url>`. It creates sample records in the target stack.

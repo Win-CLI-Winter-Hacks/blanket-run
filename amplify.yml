@@ -1,0 +1,13 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci --prefix frontend
+    build:
+      commands:
+        - npm run build --prefix frontend
+  artifacts:
+    baseDirectory: frontend/dist
+    files:
+      - '**/*'
