@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Lightbulb, AlertCircle, Users, PackageOpen, ArrowRight, MapPin, Search } from 'lucide-react'
 import { apiMessage, getDonations, getShelters, getAllocationPlan, getDeliveries, claimDelivery } from '../services/api'
+import { cleanDisplayName } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_META = {
@@ -126,7 +127,7 @@ export default function Volunteers({ canClaim }) {
           <summary className="cursor-pointer font-medium">Unmet shelter demand</summary>
           <ul className="mt-2 space-y-1">
             {unmet.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
-              {row.shelterName}: {row.remainingRequirement} {row.itemType}(s) still needed
+              {cleanDisplayName(row.shelterName, 'Shelter')}: {row.remainingRequirement} {row.itemType}(s) still needed
             </li>)}
           </ul>
         </details>
@@ -136,7 +137,7 @@ export default function Volunteers({ canClaim }) {
           <summary className="cursor-pointer font-medium">Shelter requirements to review</summary>
           <ul className="mt-2 space-y-1">
             {flags.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
-              {row.shelterName}: {row.message}
+              {cleanDisplayName(row.shelterName, 'Shelter')}: {row.message}
             </li>)}
           </ul>
         </details>
@@ -272,11 +273,11 @@ export default function Volunteers({ canClaim }) {
                         <div className="flex-1 min-w-0">
                           <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">From</p>
                           <p className="text-sm font-semibold text-gray-800 truncate">
-                            {donation?.centreName || rec.centreName || rec.donationId}
+                            {cleanDisplayName(donation?.centreName || rec.centreName, 'Collection Centre')}
                           </p>
                           {donation?.location && (
                             <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
-                              <MapPin size={11} /> {donation.location}
+                              <MapPin size={11} /> {cleanDisplayName(donation.location, '')}
                             </p>
                           )}
                         </div>
@@ -286,11 +287,11 @@ export default function Volunteers({ canClaim }) {
                         <div className="flex-1 min-w-0 text-right">
                           <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">To</p>
                           <p className="text-sm font-semibold text-gray-800 truncate">
-                            {shelter?.name || rec.shelterName || rec.shelterId}
+                            {cleanDisplayName(shelter?.name || rec.shelterName, 'Shelter')}
                           </p>
                           {shelter?.location && (
                             <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5 justify-end">
-                              <MapPin size={11} /> {shelter.location}
+                              <MapPin size={11} /> {cleanDisplayName(shelter.location, '')}
                             </p>
                           )}
                         </div>

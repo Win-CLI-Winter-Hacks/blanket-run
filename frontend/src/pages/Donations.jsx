@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, X, Search, PackageOpen, Warehouse, Clock, SlidersHorizontal } from 'lucide-react'
 import { apiMessage, getDonations, createDonation, editDonation } from '../services/api'
+import { cleanDisplayName } from '../utils/display'
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -334,8 +335,8 @@ export default function Donations() {
                   return (
                     <tr key={d.donationId || i} className="hover:bg-gray-50 transition-colors">
                       <td className="px-5 py-3.5">
-                        <p className="font-medium text-gray-800">{d.centreName}</p>
-                        {d.location && <p className="text-xs text-gray-400 mt-0.5">{d.location}</p>}
+                        <p className="font-medium text-gray-800">{cleanDisplayName(d.centreName, 'Collection Centre')}</p>
+                        {d.location && <p className="text-xs text-gray-400 mt-0.5">{cleanDisplayName(d.location, '')}</p>}
                       </td>
                       <td className="px-5 py-3.5">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.color}`}>

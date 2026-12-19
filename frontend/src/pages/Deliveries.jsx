@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Truck, CheckCircle, XCircle, Clock, PackageOpen, Search } from 'lucide-react'
 import { apiMessage, getDeliveries, getDonations, getShelters, updateDeliveryStatus } from '../services/api'
+import { cleanDisplayName, formatItemLabel, formatVolunteerName } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const STATUS_META = {
@@ -29,7 +30,7 @@ function timeAgo(iso) {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function Deliveries() {
+export default function Deliveries({ currentUser }) {
   const [deliveries,   setDeliveries]   = useState([])
   const [loadError,    setLoadError]   = useState('')
   const [loading,      setLoading]      = useState(true)
@@ -66,10 +67,20 @@ export default function Deliveries() {
   // ── Filtering ────────────────────────────────────────────────────────────────
   const tabFiltered = activeTab === 'active' ? active : [...completed, ...cancelled]
   const filtered = tabFiltered.filter(d => {
-    const matchSearch = !search || d.deliveryId.toLowerCase().includes(search.toLowerCase()) ||
-      d.donationId.toLowerCase().includes(search.toLowerCase()) ||
-      d.shelterId.toLowerCase().includes(search.toLowerCase()) ||
-      d.volunteerId.toLowerCase().includes(search.toLowerCase())
+    const q = search.trim().toLowerCase()
+    const pickupName = cleanDisplayName(d.pickup?.centreName, '').toLowerCase()
+    const pickupLoc = cleanDisplayName(d.pickup?.location, '').toLowerCase()
+    const dropoffName = cleanDisplayName(d.dropoff?.name, '').toLowerCase()
+    const dropoffLoc = cleanDisplayName(d.dropoff?.location, '').toLowerCase()
+    const itemName = formatItemLabel(d.itemType).toLowerCase()
+    const volunteerName = formatVolunteerName(d, currentUser).toLowerCase()
+    const matchSearch = !q ||
+      pickupName.includes(q) ||
+      pickupLoc.includes(q) ||
+      dropoffName.includes(q) ||
+      dropoffLoc.includes(q) ||
+      itemName.includes(q) ||
+      volunteerName.includes(q)
     const matchStatus = !filterStatus || d.status === filterStatus
     return matchSearch && matchStatus
   })
@@ -100,11 +111,17 @@ export default function Deliveries() {
 
   // ── Delivery card ─────────────────────────────────────────────────────────────
   const DeliveryCard = ({ d }) => {
-    const smeta       = STATUS_META[d.status] || STATUS_META.claimed
-    const imeta       = ITEM_META[d.itemType] || ITEM_META.blanket
-    const StatusIcon  = smeta.icon
-    const state       = actionState[d.deliveryId] || {}
-    const transitions = VALID_TRANSITIONS[d.status] || []
+    const smeta         = STATUS_META[d.status] || STATUS_META.claimed
+    const imeta         = ITEM_META[d.itemType] || ITEM_META.blanket
+    const itemLabel     = formatItemLabel(d.itemType)
+    const pickupName    = cleanDisplayName(d.pickup?.centreName, 'Collection Centre')
+    const pickupLoc     = cleanDisplayName(d.pickup?.location, '')
+    const dropoffName   = cleanDisplayName(d.dropoff?.name, 'Shelter')
+    const dropoffLoc    = cleanDisplayName(d.dropoff?.location, '')
+    const volunteerName = formatVolunteerName(d, currentUser)
+    const StatusIcon    = smeta.icon
+    const state         = actionState[d.deliveryId] || {}
+    const transitions   = VALID_TRANSITIONS[d.status] || []
 
     return (
       <div className={`bg-white rounded-xl border shadow-sm overflow-hidden transition-shadow hover:shadow-md ${
@@ -114,13 +131,15 @@ export default function Deliveries() {
         <div className={`px-4 py-3 flex items-center justify-between ${
           d.status === 'claimed' ? 'bg-blue-50' : d.status === 'delivered' ? 'bg-green-50' : 'bg-gray-50'
         }`}>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <StatusIcon size={15} className={
               d.status === 'delivered' ? 'text-green-600' : d.status === 'cancelled' ? 'text-red-500' : 'text-blue-600'
             } />
-            <span className="text-sm font-semibold text-gray-700">{d.deliveryId}</span>
+            <span className="text-sm font-semibold text-gray-800 truncate">
+              {itemLabel} Delivery
+            </span>
           </div>
-          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${smeta.badge}`}>
+          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border shrink-0 ${smeta.badge}`}>
             {smeta.label}
           </span>
         </div>
@@ -130,10 +149,10 @@ export default function Deliveries() {
           {/* Item type + quantity */}
           <div className="flex items-center justify-between">
             <span className={`text-sm font-medium ${imeta.color}`}>
-              {imeta.emoji} {d.itemType ? d.itemType.charAt(0).toUpperCase() + d.itemType.slice(1) : '—'}
+              {imeta.emoji} {itemLabel}
             </span>
             <span className="text-xl font-bold text-gray-800">
-              {d.quantity} <span className="text-xs font-normal text-gray-400">items</span>
+              {d.quantity} <span className="text-xs font-normal text-gray-400">{d.quantity === 1 ? 'item' : 'items'}</span>
             </span>
           </div>
 
@@ -141,17 +160,17 @@ export default function Deliveries() {
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
             <div>
               <p className="text-gray-400 uppercase tracking-wide text-[10px]">Pickup</p>
-              <p className="text-gray-700 font-medium">{d.pickup?.centreName || d.donationId}</p>
-              <p className="text-gray-500">{d.pickup?.location}</p>
+              <p className="text-gray-700 font-medium">{pickupName}</p>
+              {pickupLoc && <p className="text-gray-500">{pickupLoc}</p>}
             </div>
             <div>
               <p className="text-gray-400 uppercase tracking-wide text-[10px]">Drop-off</p>
-              <p className="text-gray-700 font-medium">{d.dropoff?.name || d.shelterId}</p>
-              <p className="text-gray-500">{d.dropoff?.location}</p>
+              <p className="text-gray-700 font-medium">{dropoffName}</p>
+              {dropoffLoc && <p className="text-gray-500">{dropoffLoc}</p>}
             </div>
             <div>
               <p className="text-gray-400 uppercase tracking-wide text-[10px]">Volunteer</p>
-              <p className="text-gray-700 font-medium truncate">{d.volunteerId}</p>
+              <p className="text-gray-700 font-medium truncate">{volunteerName}</p>
             </div>
             <div>
               <p className="text-gray-400 uppercase tracking-wide text-[10px]">Updated</p>

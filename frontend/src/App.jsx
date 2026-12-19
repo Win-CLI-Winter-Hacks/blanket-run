@@ -84,7 +84,7 @@ export default function App() {
                 </>
               )}
               <Route path="/volunteers" element={<Volunteers canClaim={role === 'volunteer'} />} />
-              <Route path="/deliveries" element={<Deliveries />} />
+              <Route path="/deliveries" element={<Deliveries currentUser={user} />} />
               <Route path="*"           element={<Navigate to={defaultRoute} replace />} />
             </Routes>
           </main>

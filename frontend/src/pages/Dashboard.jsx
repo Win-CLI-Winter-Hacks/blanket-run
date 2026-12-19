@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import StatCard from '../components/StatCard'
 import { apiMessage, getDonations, getShelters, getDeliveries, getRecommendations } from '../services/api'
+import { cleanDisplayName, formatItemLabel } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_BADGE = {
@@ -71,8 +72,17 @@ export default function Dashboard() {
 
   // Activity feed — merge donations + deliveries sorted by time
   const activityFeed = [
-    ...donations.map(d => ({ time: d.createdAt, type: 'donation', label: `${d.centreName} added ${d.totalQuantity} ${d.itemType}s` })),
-    ...deliveries.map(d => ({ time: d.updatedAt, type: 'delivery', label: `Delivery ${d.deliveryId} — ${d.quantity} items`, status: d.status })),
+    ...donations.map(d => ({
+      time: d.createdAt,
+      type: 'donation',
+      label: `${cleanDisplayName(d.centreName, 'Collection Centre')} added ${d.totalQuantity} ${formatItemLabel(d.itemType).toLowerCase()}s`,
+    })),
+    ...deliveries.map(d => ({
+      time: d.updatedAt,
+      type: 'delivery',
+      label: `${formatItemLabel(d.itemType)} delivery — ${d.quantity} ${d.quantity === 1 ? 'item' : 'items'}`,
+      status: d.status,
+    })),
   ]
     .filter(a => a.time)
     .sort((a, b) => new Date(b.time) - new Date(a.time))
@@ -156,7 +166,7 @@ export default function Dashboard() {
                   <li key={s.shelterId}>
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm text-gray-700 font-medium">{s.name}</span>
+                        <span className="text-sm text-gray-700 font-medium">{cleanDisplayName(s.name, 'Shelter')}</span>
                         <span className={`px-1.5 py-0.5 rounded-full text-xs font-medium capitalize ${PRIORITY_BADGE[s.priority] || 'bg-gray-100 text-gray-600'}`}>
                           {s.priority}
                         </span>
@@ -194,7 +204,7 @@ export default function Dashboard() {
               {recommendations.map((r, i) => (
                 <li key={i} className="flex items-center justify-between text-sm bg-yellow-50 rounded-lg px-3 py-2">
                   <div className="min-w-0">
-                    <p className="text-gray-700 truncate">{r.centreName} → {r.shelterName}</p>
+                    <p className="text-gray-700 truncate">{cleanDisplayName(r.centreName, 'Collection Centre')} → {cleanDisplayName(r.shelterName, 'Shelter')}</p>
                     <p className="text-xs text-gray-400 capitalize">{r.itemType}</p>
                   </div>
                   <span className="ml-3 shrink-0 font-semibold text-yellow-700 bg-yellow-100 px-2 py-0.5 rounded-full text-xs">

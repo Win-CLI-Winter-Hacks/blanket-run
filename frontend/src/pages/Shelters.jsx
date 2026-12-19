@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, X, Search, Building2, AlertTriangle, CheckCircle, PackageOpen } from 'lucide-react'
 import { apiMessage, getShelters, createShelter, editShelter } from '../services/api'
+import { cleanDisplayName } from '../utils/display'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITIES = ['high', 'medium', 'low']
@@ -341,7 +342,7 @@ export default function Shelters() {
                       isFullyMet ? 'bg-green-50' : s.priority === 'high' ? 'bg-red-50' : s.priority === 'medium' ? 'bg-yellow-50' : 'bg-gray-50'
                     }`}>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-gray-800 truncate">{s.name}</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 truncate">{cleanDisplayName(s.name, 'Shelter')}</h3>
                         <p className="text-xs text-gray-500 mt-0.5">📍 {s.location}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
