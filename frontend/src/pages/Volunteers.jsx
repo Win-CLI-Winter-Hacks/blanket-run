@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Lightbulb, AlertCircle, Users, PackageOpen, ArrowRight, MapPin, Search } from 'lucide-react'
-import { getDonations, getShelters, getRecommendations, claimDelivery } from '../services/api'
+import { apiMessage, getDonations, getShelters, getAllocationPlan, getDeliveries, claimDelivery } from '../services/api'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_META = {
@@ -18,26 +18,34 @@ const ITEM_TYPES  = ['blanket', 'jacket']
 const PRIORITIES  = ['high', 'medium', 'low']
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function Volunteers() {
+export default function Volunteers({ canClaim }) {
   const [recommendations, setRecommendations] = useState([])
   const [donations,       setDonations]       = useState([])
   const [shelters,        setShelters]        = useState([])
   const [loading,         setLoading]         = useState(true)
   const [claimState,      setClaimState]      = useState({})
-  const [volunteerId,     setVolunteerId]     = useState('VOL001')
+  const [deliveries,     setDeliveries]      = useState([])
+  const [unmet,          setUnmet]           = useState([])
+  const [flags,          setFlags]           = useState([])
+  const [notice,         setNotice]          = useState('')
+  const [loadError,      setLoadError]       = useState('')
   const [filterType,      setFilterType]      = useState('')
   const [filterPriority,  setFilterPriority]  = useState('')
   const [search,          setSearch]          = useState('')
 
   const load = () => {
     setLoading(true)
-    Promise.all([getRecommendations(), getDonations(), getShelters()])
-      .then(([rec, don, she]) => {
-        setRecommendations(rec)
+    setLoadError('')
+    Promise.all([getAllocationPlan(), getDonations(), getShelters(), getDeliveries()])
+      .then(([plan, don, she, jobs]) => {
+        setRecommendations(plan.recommendations)
+        setUnmet(plan.unmetDemand)
+        setFlags(plan.reviewFlags)
         setDonations(don)
         setShelters(she)
+        setDeliveries(jobs)
       })
-      .catch(() => {})
+      .catch(err => setLoadError(apiMessage(err, 'Could not load pickup opportunities.')))
       .finally(() => setLoading(false))
   }
 
@@ -57,7 +65,6 @@ export default function Volunteers() {
   // ── Derived stats ────────────────────────────────────────────────────────────
   const highUrgencyCount  = enriched.filter(r => (r.shelter?.priority || r.priority) === 'high').length
   const totalClaimable    = enriched.reduce((s, r) => s + (r.quantity || 0), 0)
-  const activeVolunteers  = new Set(Object.entries(claimState).filter(([, v]) => v.success).map(([i]) => volunteerId)).size
 
   // ── Filtering ────────────────────────────────────────────────────────────────
   const filtered = enriched.filter(r => {
@@ -71,25 +78,32 @@ export default function Volunteers() {
   })
 
   // ── Claim handler ─────────────────────────────────────────────────────────────
-  const handleClaim = async (rec, index) => {
-    if (!volunteerId.trim()) return
-    setClaimState(s => ({ ...s, [index]: { loading: true, error: '', success: false } }))
+  const handleClaim = async (rec, slot) => {
+    setNotice('')
+    const previous = claimState[slot]
+    const deliveryId = previous?.quantity === rec.quantity
+      ? previous.deliveryId
+      : crypto.randomUUID()
+    const attempt = { deliveryId, quantity: rec.quantity }
+    setClaimState(s => ({ ...s, [slot]: { ...attempt, loading: true } }))
     try {
       await claimDelivery({
         donationId:  rec.donationId,
         shelterId:   rec.shelterId,
-        volunteerId: volunteerId.trim(),
-        itemType:    rec.itemType,
+        deliveryId,
         quantity:    rec.quantity,
       })
-      setClaimState(s => ({ ...s, [index]: { loading: false, error: '', success: true } }))
+      setClaimState(s => ({ ...s, [slot]: { success: true } }))
+      setNotice('Pickup reserved. Open Deliveries to update its status.')
       load()
     } catch (err) {
-      const msg = err.response?.status === 409
-        ? 'Stock no longer available — another volunteer claimed it first.'
-        : err.response?.data?.message || 'Claim failed. Please try again.'
-      setClaimState(s => ({ ...s, [index]: { loading: false, error: msg, success: false } }))
+      const msg = apiMessage(err, 'Claim failed. Please try again.')
+      setClaimState(s => ({ ...s, [slot]: { ...attempt, error: msg } }))
     }
+  }
+
+  if (loadError) {
+    return <p role="alert" className="p-6 text-red-600">{loadError}</p>
   }
 
   // ── Loading state ─────────────────────────────────────────────────────────────
@@ -106,6 +120,27 @@ export default function Volunteers() {
 
   return (
     <div className="p-4 sm:p-6 space-y-5">
+      {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
+      {unmet.length > 0 && (
+        <details className="rounded-lg border bg-white p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Unmet shelter demand</summary>
+          <ul className="mt-2 space-y-1">
+            {unmet.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
+              {row.shelterName}: {row.remainingRequirement} {row.itemType}(s) still needed
+            </li>)}
+          </ul>
+        </details>
+      )}
+      {flags.length > 0 && (
+        <details className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Shelter requirements to review</summary>
+          <ul className="mt-2 space-y-1">
+            {flags.map(row => <li key={JSON.stringify([row.shelterId, row.itemType])}>
+              {row.shelterName}: {row.message}
+            </li>)}
+          </ul>
+        </details>
+      )}
 
       {/* ── Volunteer identity bar ── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -114,12 +149,7 @@ export default function Volunteers() {
             <Users size={18} className="text-primary-700" />
           </div>
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">Volunteering as</p>
-            <input
-              value={volunteerId}
-              onChange={e => setVolunteerId(e.target.value)}
-              className="text-sm font-semibold text-gray-800 border-b border-dashed border-gray-300 focus:outline-none focus:border-primary-500 bg-transparent w-32"
-            />
+            <p className="text-sm font-semibold text-gray-800">Pickup opportunities</p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-500 bg-yellow-50 border border-yellow-100 rounded-lg px-3 py-2">
@@ -156,9 +186,9 @@ export default function Volunteers() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
           <div className="p-2 bg-green-50 rounded-lg shrink-0"><Users size={18} className="text-green-600" /></div>
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide">My Claims</p>
+            <p className="text-xs text-gray-400 uppercase tracking-wide">{canClaim ? 'My Claims' : 'Claims'}</p>
             <p className="text-xl font-bold text-gray-800">
-              {Object.values(claimState).filter(v => v.success).length}
+              {deliveries.length}
             </p>
           </div>
         </div>
@@ -212,17 +242,18 @@ export default function Volunteers() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtered
               .sort((a, b) => PRIORITIES.indexOf(a.shelter?.priority) - PRIORITIES.indexOf(b.shelter?.priority))
-              .map((rec, i) => {
+              .map(rec => {
+                const slot      = JSON.stringify([rec.donationId, rec.shelterId])
                 const priority  = rec.shelter?.priority || 'low'
                 const pmeta     = PRIORITY_META[priority] || PRIORITY_META.low
                 const imeta     = ITEM_META[rec.itemType] || ITEM_META.blanket
-                const state     = claimState[i] || {}
+                const state     = claimState[slot] || {}
                 const donation  = rec.donation
                 const shelter   = rec.shelter
 
                 return (
                   <div
-                    key={i}
+                    key={slot}
                     className={`bg-white rounded-xl border shadow-sm overflow-hidden transition-shadow hover:shadow-md ${pmeta.border}`}
                   >
                     {/* Card header */}
@@ -282,14 +313,14 @@ export default function Volunteers() {
                           <span>{state.error}</span>
                         </div>
                       )}
-                      {state.success ? (
+                      {canClaim && (state.success ? (
                         <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2.5 font-medium">
                           <span>✓</span> Claimed successfully! Check My Deliveries.
                         </div>
                       ) : (
                         <button
-                          onClick={() => handleClaim(rec, i)}
-                          disabled={state.loading || !volunteerId.trim()}
+                          onClick={() => handleClaim(rec, slot)}
+                          disabled={state.loading}
                           className="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium py-2.5 rounded-lg transition-colors"
                         >
                           {state.loading ? (
@@ -299,10 +330,7 @@ export default function Volunteers() {
                             </span>
                           ) : 'Claim Pickup'}
                         </button>
-                      )}
-                      {!volunteerId.trim() && (
-                        <p className="text-xs text-center text-red-400">Enter your Volunteer ID above to claim.</p>
-                      )}
+                      ))}
                     </div>
                   </div>
                 )

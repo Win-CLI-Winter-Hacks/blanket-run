@@ -4,7 +4,7 @@ import {
   Building2, Users, Truck, Lightbulb, TrendingUp,
 } from 'lucide-react'
 import StatCard from '../components/StatCard'
-import { getDonations, getShelters, getDeliveries, getRecommendations } from '../services/api'
+import { apiMessage, getDonations, getShelters, getDeliveries, getRecommendations } from '../services/api'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITY_BADGE = {
@@ -14,7 +14,7 @@ const PRIORITY_BADGE = {
 }
 
 const STATUS_BADGE = {
-  completed: 'bg-green-100 text-green-700',
+  delivered: 'bg-green-100 text-green-700',
   claimed:   'bg-blue-100 text-blue-700',
   cancelled: 'bg-red-100 text-red-700',
 }
@@ -44,6 +44,7 @@ export default function Dashboard() {
   const [deliveries,      setDeliveries]      = useState([])
   const [recommendations, setRecommendations] = useState([])
   const [loading,         setLoading]         = useState(true)
+  const [loadError,       setLoadError]       = useState('')
   useEffect(() => {
     Promise.all([getDonations(), getShelters(), getDeliveries(), getRecommendations()])
       .then(([d, s, del, rec]) => {
@@ -52,7 +53,7 @@ export default function Dashboard() {
         setDeliveries(del)
         setRecommendations(rec)
       })
-      .catch(() => {})
+      .catch(err => setLoadError(apiMessage(err, 'Could not load the dashboard.')))
       .finally(() => setLoading(false))
   }, [])
 
@@ -60,7 +61,7 @@ export default function Dashboard() {
   const totalDonations    = donations.reduce((s, d) => s + (d.totalQuantity     || 0), 0)
   const totalAvailable    = donations.reduce((s, d) => s + (d.availableQuantity || 0), 0)
   const totalReserved     = donations.reduce((s, d) => s + (d.reservedQuantity  || 0), 0)
-  const totalDelivered    = deliveries.filter(d => d.status === 'completed').reduce((s, d) => s + (d.quantity || 0), 0)
+  const totalDelivered    = deliveries.filter(d => d.status === 'delivered').reduce((s, d) => s + (d.quantity || 0), 0)
   const pendingDeliveries = deliveries.filter(d => d.status === 'claimed').length
   const activeVolunteers  = [...new Set(deliveries.filter(d => d.status === 'claimed').map(d => d.volunteerId))].length
 
@@ -76,6 +77,8 @@ export default function Dashboard() {
     .filter(a => a.time)
     .sort((a, b) => new Date(b.time) - new Date(a.time))
     .slice(0, 8)
+
+  if (loadError) return <p role="alert" className="p-6 text-red-600">{loadError}</p>
 
   if (loading) {
     return (
@@ -214,7 +217,7 @@ export default function Dashboard() {
                 <li key={i} className="flex items-start gap-3">
                   <span className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${
                     a.type === 'donation' ? 'bg-primary-500' :
-                    a.status === 'completed' ? 'bg-green-500' :
+                    a.status === 'delivered' ? 'bg-green-500' :
                     a.status === 'cancelled' ? 'bg-red-400' : 'bg-blue-400'
                   }`} />
                   <div className="flex-1 min-w-0">

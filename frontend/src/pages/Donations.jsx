@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, X, Search, PackageOpen, Warehouse, Clock, SlidersHorizontal } from 'lucide-react'
-import { getDonations, createDonation } from '../services/api'
+import { apiMessage, getDonations, createDonation, editDonation } from '../services/api'
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -24,7 +24,7 @@ function StockBar({ available, total }) {
   )
 }
 
-const empty = { centreName: '', itemType: 'blanket', quantity: '', location: '' }
+const empty = { centreId: '', centreName: '', itemType: 'blanket', quantity: '', location: '' }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function Donations() {
@@ -32,6 +32,8 @@ export default function Donations() {
   const [loading,     setLoading]     = useState(true)
   const [showForm,    setShowForm]    = useState(false)
   const [form,        setForm]        = useState(empty)
+  const [editing,     setEditing]     = useState(null)
+  const [loadError,   setLoadError]   = useState('')
   const [errors,      setErrors]      = useState({})
   const [formError,   setFormError]   = useState('')
   const [submitting,  setSubmitting]  = useState(false)
@@ -41,9 +43,10 @@ export default function Donations() {
 
   const load = () => {
     setLoading(true)
+    setLoadError('')
     getDonations()
       .then(data => setDonations(data))
-      .catch(() => {})
+      .catch(err => setLoadError(apiMessage(err, 'Could not load donations.')))
       .finally(() => setLoading(false))
   }
 
@@ -66,6 +69,7 @@ export default function Donations() {
   // ── Form validation ──────────────────────────────────────────────────────────
   const validate = () => {
     const e = {}
+    if (!form.centreId.trim()) e.centreId = 'Centre ID is required.'
     if (!form.centreName.trim()) e.centreName = 'Centre name is required.'
     if (!form.location.trim())   e.location   = 'Location is required.'
     if (!form.quantity)          e.quantity   = 'Quantity is required.'
@@ -82,13 +86,15 @@ export default function Donations() {
     setErrors({})
     setSubmitting(true)
     try {
-      await createDonation({ ...form, quantity: Number(form.quantity) })
+      const data = { ...form, quantity: Number(form.quantity) }
+      if (editing) await editDonation(editing, data)
+      else await createDonation(data)
       setSuccess(true)
-      setForm(empty)
+      if (!editing) setForm(empty)
       setTimeout(() => setSuccess(false), 3000)
       load()
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to create donation. Please try again.')
+      setFormError(apiMessage(err, 'Failed to create donation. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -168,7 +174,7 @@ export default function Donations() {
           </select>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setErrors({}); setFormError(''); setSuccess(false) }}
+          onClick={() => { setShowForm(v => !v); setEditing(null); setForm(empty); setErrors({}); setFormError(''); setSuccess(false) }}
           className="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0"
         >
           {showForm ? <X size={16} /> : <Plus size={16} />}
@@ -177,10 +183,11 @@ export default function Donations() {
       </div>
 
       {/* ── Add donation form ── */}
+      {loadError && <p role="alert" className="text-sm text-red-600">{loadError}</p>}
       {showForm && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="bg-primary-700 px-5 py-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Register New Donation</h2>
+            <h2 className="text-sm font-semibold text-white">{editing ? 'Edit donation' : 'Register New Donation'}</h2>
             <button onClick={() => setShowForm(false)} className="text-primary-200 hover:text-white transition-colors">
               <X size={16} />
             </button>
@@ -193,10 +200,22 @@ export default function Donations() {
             )}
             {success && (
               <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg px-4 py-2">
-                ✓ Donation registered successfully!
+                ✓ Donation saved successfully!
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="centreId" className="block text-xs font-medium text-gray-600 mb-1">Centre ID *</label>
+                <input
+                  id="centreId"
+                  value={form.centreId}
+                  onChange={e => setForm(f => ({ ...f, centreId: e.target.value }))}
+                  className={inputClass('centreId')}
+                  placeholder="e.g. centre-1"
+                  maxLength={128}
+                />
+                {errors.centreId && <p className="text-xs text-red-500 mt-1">{errors.centreId}</p>}
+              </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Collection Centre *</label>
                 <input
@@ -224,6 +243,7 @@ export default function Donations() {
                     <button
                       key={t}
                       type="button"
+                      disabled={Boolean(editing)}
                       onClick={() => setForm(f => ({ ...f, itemType: t }))}
                       className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg border text-sm font-medium transition-colors ${
                         form.itemType === t
@@ -259,6 +279,7 @@ export default function Donations() {
               </button>
               <button
                 type="button"
+                hidden={Boolean(editing)}
                 onClick={() => { setForm(empty); setErrors({}); setFormError('') }}
                 className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
               >
@@ -304,6 +325,7 @@ export default function Donations() {
                   <th className="px-5 py-3 font-medium">Available</th>
                   <th className="px-5 py-3 font-medium">Reserved</th>
                   <th className="px-5 py-3 font-medium">Stock Level</th>
+                  <th className="px-5 py-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -335,6 +357,17 @@ export default function Donations() {
                       </td>
                       <td className="px-5 py-3.5 w-36">
                         <StockBar available={d.availableQuantity} total={d.totalQuantity} />
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <button type="button" className="text-primary-700 font-medium" onClick={() => {
+                          setEditing(d.donationId)
+                          setForm({ centreId: d.centreId, centreName: d.centreName, itemType: d.itemType,
+                            quantity: String(d.totalQuantity), location: d.location })
+                          setErrors({})
+                          setFormError('')
+                          setSuccess(false)
+                          setShowForm(true)
+                        }}>Edit</button>
                       </td>
                     </tr>
                   )

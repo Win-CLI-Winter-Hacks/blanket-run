@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, X, Search, Building2, AlertTriangle, CheckCircle, PackageOpen } from 'lucide-react'
-import { getShelters, createShelter } from '../services/api'
+import { apiMessage, getShelters, createShelter, editShelter } from '../services/api'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const PRIORITIES = ['high', 'medium', 'low']
@@ -31,6 +31,8 @@ export default function Shelters() {
   const [loading,     setLoading]    = useState(true)
   const [showForm,    setShowForm]   = useState(false)
   const [form,        setForm]       = useState(empty)
+  const [editing,     setEditing]    = useState(null)
+  const [loadError,   setLoadError]  = useState('')
   const [errors,      setErrors]     = useState({})
   const [formError,   setFormError]  = useState('')
   const [submitting,  setSubmitting] = useState(false)
@@ -40,9 +42,10 @@ export default function Shelters() {
 
   const load = () => {
     setLoading(true)
+    setLoadError('')
     getShelters()
       .then(data => setShelters(data))
-      .catch(() => {})
+      .catch(err => setLoadError(apiMessage(err, 'Could not load shelters.')))
       .finally(() => setLoading(false))
   }
 
@@ -84,17 +87,19 @@ export default function Shelters() {
     setErrors({})
     setSubmitting(true)
     try {
-      await createShelter({
+      const data = {
         ...form,
         requiredBlankets: Number(form.requiredBlankets) || 0,
         requiredJackets:  Number(form.requiredJackets)  || 0,
-      })
+      }
+      if (editing) await editShelter(editing, data)
+      else await createShelter(data)
       setSuccess(true)
-      setForm(empty)
+      if (!editing) setForm(empty)
       setTimeout(() => setSuccess(false), 3000)
       load()
     } catch (err) {
-      setFormError(err.response?.data?.message || 'Failed to register shelter. Please try again.')
+      setFormError(apiMessage(err, 'Failed to register shelter. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -164,7 +169,7 @@ export default function Shelters() {
           </select>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setErrors({}); setFormError(''); setSuccess(false) }}
+          onClick={() => { setShowForm(v => !v); setEditing(null); setForm(empty); setErrors({}); setFormError(''); setSuccess(false) }}
           className="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0"
         >
           {showForm ? <X size={16} /> : <Plus size={16} />}
@@ -173,10 +178,11 @@ export default function Shelters() {
       </div>
 
       {/* ── Register shelter form ── */}
+      {loadError && <p role="alert" className="text-sm text-red-600">{loadError}</p>}
       {showForm && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="bg-primary-700 px-5 py-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Register New Shelter</h2>
+            <h2 className="text-sm font-semibold text-white">{editing ? 'Edit shelter' : 'Register New Shelter'}</h2>
             <button onClick={() => setShowForm(false)} className="text-primary-200 hover:text-white transition-colors">
               <X size={16} />
             </button>
@@ -280,6 +286,7 @@ export default function Shelters() {
               <button
                 type="button"
                 onClick={() => { setForm(empty); setErrors({}); setFormError('') }}
+                hidden={Boolean(editing)}
                 className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
               >
                 Reset
@@ -338,6 +345,15 @@ export default function Shelters() {
                         <p className="text-xs text-gray-500 mt-0.5">📍 {s.location}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                        <button type="button" className="text-xs font-medium text-primary-700" onClick={() => {
+                          setEditing(s.shelterId)
+                          setForm({ name: s.name, location: s.location, priority: s.priority,
+                            requiredBlankets: String(s.requiredBlankets), requiredJackets: String(s.requiredJackets) })
+                          setErrors({})
+                          setFormError('')
+                          setSuccess(false)
+                          setShowForm(true)
+                        }}>Edit</button>
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${meta.badge}`}>
                           {meta.icon} {meta.label}
                         </span>

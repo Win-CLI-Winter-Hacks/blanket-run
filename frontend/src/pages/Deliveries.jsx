@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Truck, CheckCircle, XCircle, Clock, PackageOpen, Search } from 'lucide-react'
-import { getDeliveries, updateDeliveryStatus } from '../services/api'
+import { apiMessage, getDeliveries, getDonations, getShelters, updateDeliveryStatus } from '../services/api'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const STATUS_META = {
   claimed:   { label: 'In Progress', badge: 'bg-blue-100 text-blue-700 border-blue-200',   icon: Clock,        dot: 'bg-blue-400'  },
-  completed: { label: 'Completed',   badge: 'bg-green-100 text-green-700 border-green-200', icon: CheckCircle,  dot: 'bg-green-500' },
+  delivered: { label: 'Completed',   badge: 'bg-green-100 text-green-700 border-green-200', icon: CheckCircle,  dot: 'bg-green-500' },
   cancelled: { label: 'Cancelled',   badge: 'bg-red-100 text-red-700 border-red-200',       icon: XCircle,      dot: 'bg-red-400'   },
 }
 
@@ -15,7 +15,7 @@ const ITEM_META = {
 }
 
 const VALID_TRANSITIONS = {
-  claimed: ['completed', 'cancelled'],
+  claimed: ['delivered', 'cancelled'],
 }
 
 function timeAgo(iso) {
@@ -31,6 +31,7 @@ function timeAgo(iso) {
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function Deliveries() {
   const [deliveries,   setDeliveries]   = useState([])
+  const [loadError,    setLoadError]   = useState('')
   const [loading,      setLoading]      = useState(true)
   const [actionState,  setActionState]  = useState({})
   const [search,       setSearch]       = useState('')
@@ -39,17 +40,26 @@ export default function Deliveries() {
 
   const load = () => {
     setLoading(true)
-    getDeliveries()
-      .then(data => setDeliveries(data))
-      .catch(() => {})
+    setLoadError('')
+    Promise.all([getDeliveries(), getDonations(), getShelters()])
+      .then(([jobs, donations, shelters]) => {
+        const stock = new Map(donations.map(d => [d.donationId, d]))
+        const demand = new Map(shelters.map(s => [s.shelterId, s]))
+        setDeliveries(jobs.map(job => ({
+          ...job, pickup: stock.get(job.donationId), dropoff: demand.get(job.shelterId),
+        })))
+      })
+      .catch(err => setLoadError(apiMessage(err, 'Could not load deliveries.')))
       .finally(() => setLoading(false))
   }
 
   useEffect(load, [])
 
+  if (loadError) return <p role="alert" className="p-6 text-red-600">{loadError}</p>
+
   // ── Derived stats ────────────────────────────────────────────────────────────
   const active    = deliveries.filter(d => d.status === 'claimed')
-  const completed = deliveries.filter(d => d.status === 'completed')
+  const completed = deliveries.filter(d => d.status === 'delivered')
   const cancelled = deliveries.filter(d => d.status === 'cancelled')
   const totalDelivered = completed.reduce((s, d) => s + (d.quantity || 0), 0)
 
@@ -71,7 +81,7 @@ export default function Deliveries() {
       await updateDeliveryStatus({ deliveryId, status: newStatus })
       load()
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to update status.'
+      const msg = apiMessage(err, 'Failed to update status.')
       setActionState(s => ({ ...s, [deliveryId]: { loading: false, error: msg } }))
     }
   }
@@ -98,15 +108,15 @@ export default function Deliveries() {
 
     return (
       <div className={`bg-white rounded-xl border shadow-sm overflow-hidden transition-shadow hover:shadow-md ${
-        d.status === 'claimed' ? 'border-blue-200' : d.status === 'completed' ? 'border-green-200' : 'border-gray-100'
+        d.status === 'claimed' ? 'border-blue-200' : d.status === 'delivered' ? 'border-green-200' : 'border-gray-100'
       }`}>
         {/* Header */}
         <div className={`px-4 py-3 flex items-center justify-between ${
-          d.status === 'claimed' ? 'bg-blue-50' : d.status === 'completed' ? 'bg-green-50' : 'bg-gray-50'
+          d.status === 'claimed' ? 'bg-blue-50' : d.status === 'delivered' ? 'bg-green-50' : 'bg-gray-50'
         }`}>
           <div className="flex items-center gap-2">
             <StatusIcon size={15} className={
-              d.status === 'completed' ? 'text-green-600' : d.status === 'cancelled' ? 'text-red-500' : 'text-blue-600'
+              d.status === 'delivered' ? 'text-green-600' : d.status === 'cancelled' ? 'text-red-500' : 'text-blue-600'
             } />
             <span className="text-sm font-semibold text-gray-700">{d.deliveryId}</span>
           </div>
@@ -130,12 +140,14 @@ export default function Deliveries() {
           {/* Details grid */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
             <div>
-              <p className="text-gray-400 uppercase tracking-wide text-[10px]">Donation</p>
-              <p className="text-gray-700 font-medium truncate">{d.donationId}</p>
+              <p className="text-gray-400 uppercase tracking-wide text-[10px]">Pickup</p>
+              <p className="text-gray-700 font-medium">{d.pickup?.centreName || d.donationId}</p>
+              <p className="text-gray-500">{d.pickup?.location}</p>
             </div>
             <div>
-              <p className="text-gray-400 uppercase tracking-wide text-[10px]">Shelter</p>
-              <p className="text-gray-700 font-medium truncate">{d.shelterId}</p>
+              <p className="text-gray-400 uppercase tracking-wide text-[10px]">Drop-off</p>
+              <p className="text-gray-700 font-medium">{d.dropoff?.name || d.shelterId}</p>
+              <p className="text-gray-500">{d.dropoff?.location}</p>
             </div>
             <div>
               <p className="text-gray-400 uppercase tracking-wide text-[10px]">Volunteer</p>
@@ -149,19 +161,19 @@ export default function Deliveries() {
 
           {/* Status timeline dots */}
           <div className="flex items-center gap-1 pt-1">
-            {['claimed', 'completed'].map((step, idx) => {
-              const reached = d.status === 'completed' ? true : d.status === 'claimed' && step === 'claimed'
+            {['claimed', 'delivered'].map((step, idx) => {
+              const reached = d.status === 'delivered' ? true : d.status === 'claimed' && step === 'claimed'
               const isCancelled = d.status === 'cancelled'
               return (
                 <div key={step} className="flex items-center gap-1 flex-1">
                   <div className={`w-2 h-2 rounded-full shrink-0 ${
                     isCancelled && step === 'claimed' ? 'bg-red-400' :
-                    reached ? (step === 'completed' ? 'bg-green-500' : 'bg-blue-400') : 'bg-gray-200'
+                    reached ? (step === 'delivered' ? 'bg-green-500' : 'bg-blue-400') : 'bg-gray-200'
                   }`} />
                   <span className={`text-[10px] truncate ${reached ? 'text-gray-600' : 'text-gray-300'}`}>
                     {step === 'claimed' ? 'Claimed' : 'Delivered'}
                   </span>
-                  {idx === 0 && <div className={`flex-1 h-px mx-1 ${d.status === 'completed' ? 'bg-green-300' : 'bg-gray-200'}`} />}
+                  {idx === 0 && <div className={`flex-1 h-px mx-1 ${d.status === 'delivered' ? 'bg-green-300' : 'bg-gray-200'}`} />}
                 </div>
               )
             })}
@@ -182,7 +194,7 @@ export default function Deliveries() {
                     onClick={() => handleStatusUpdate(d.deliveryId, t)}
                     disabled={state.loading}
                     className={`flex-1 text-sm font-medium py-2 rounded-lg transition-colors disabled:opacity-50 ${
-                      t === 'completed'
+                      t === 'delivered'
                         ? 'bg-primary-600 hover:bg-primary-700 text-white'
                         : 'bg-red-50 hover:bg-red-100 text-red-600 border border-red-200'
                     }`}
@@ -192,7 +204,7 @@ export default function Deliveries() {
                         <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
                         Updating…
                       </span>
-                    ) : t === 'completed' ? '✓ Mark Complete' : '✕ Cancel'}
+                    ) : t === 'delivered' ? '✓ Mark Complete' : '✕ Cancel'}
                   </button>
                 ))}
               </div>
@@ -276,7 +288,7 @@ export default function Deliveries() {
               className="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
             >
               <option value="">All statuses</option>
-              <option value="completed">✓ Completed</option>
+              <option value="delivered">✓ Completed</option>
               <option value="cancelled">✕ Cancelled</option>
             </select>
           )}

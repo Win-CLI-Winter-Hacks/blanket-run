@@ -1,5 +1,5 @@
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const { DynamoDBDocumentClient, GetCommand, ScanCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, GetCommand, ScanCommand, PutCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 
 const endpoint = process.env.DYNAMODB_ENDPOINT;
 const db = DynamoDBDocumentClient.from(new DynamoDBClient(endpoint ? { endpoint } : {}));
@@ -39,4 +39,14 @@ function put(table, keyName, item) {
   }));
 }
 
-module.exports = { db, tables, get, list, put };
+async function update(params) {
+  try {
+    const result = await db.send(new UpdateCommand({ ...params, ReturnValues: 'ALL_NEW' }));
+    return result.Attributes;
+  } catch (err) {
+    if (err.name === 'ConditionalCheckFailedException') return null;
+    throw err;
+  }
+}
+
+module.exports = { db, tables, get, list, put, update };
