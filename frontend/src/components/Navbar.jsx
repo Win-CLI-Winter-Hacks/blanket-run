@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom'
 import { Menu, LogOut, UserCircle } from 'lucide-react'
+import BrandLogo from './BrandLogo'
 
 const titles = {
   '/':           'Admin Dashboard',
@@ -22,6 +23,7 @@ export default function Navbar({ setMobileOpen, role, user, onLogout }) {
         <Menu size={20} />
       </button>
 
+      <BrandLogo size={24} className="lg:hidden rounded-md" />
       <h1 className="text-base font-semibold text-gray-700 flex-1">{titles[pathname] ?? 'Blanket Run'}</h1>
 
       {/* User info */}
