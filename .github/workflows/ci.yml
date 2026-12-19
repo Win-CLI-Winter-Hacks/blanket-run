@@ -1,0 +1,77 @@
+
+name: Blanket Run CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  conflict-check:
+    name: Merge Conflict Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check merge conflicts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git merge-tree --write-tree "$BASE_SHA" "$HEAD_SHA"; then
+            echo "No merge conflicts found."
+          else
+            echo "::error::Merge conflicts found. Resolve them before merging."
+            exit 1
+          fi
+
+  project-check:
+    name: Project Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check frontend
+        working-directory: frontend
+        run: |
+          if [ -f package.json ]; then
+            npm install
+            npm test --if-present
+            npm run build --if-present
+          fi
+
+      - name: Check backend
+        working-directory: backend
+        run: |
+          if [ -f package.json ]; then
+            npm install
+            npm test --if-present
+            npm run build --if-present
+          fi
+
+      - name: Check allocation engine
+        working-directory: allocation-engine
+        run: |
+          if [ -f package.json ]; then
+            npm install
+            npm test --if-present
+            npm run build --if-present
+          fi

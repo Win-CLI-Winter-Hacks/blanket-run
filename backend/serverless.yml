@@ -1,0 +1,201 @@
+service: blanket-run-backend
+frameworkVersion: '4'
+configValidationMode: error
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${opt:region, 'ap-southeast-2'}
+  stage: ${opt:stage, 'dev'}
+  logRetentionInDays: 14
+  logs:
+    httpApi: true
+  iam:
+    role:
+      mode: perFunction
+  httpApi:
+    payload: '2.0'
+    cors:
+      allowedOrigins:
+        - ${env:FRONTEND_ORIGIN, 'http://localhost:5173'}
+      allowedHeaders:
+        - Content-Type
+        - Idempotency-Key
+      allowedMethods:
+        - GET
+        - POST
+        - PATCH
+        - OPTIONS
+  environment:
+    DONATIONS_TABLE: { Ref: DonationsTable }
+    SHELTERS_TABLE: { Ref: SheltersTable }
+    VOLUNTEERS_TABLE: { Ref: VolunteersTable }
+    DELIVERIES_TABLE: { Ref: DeliveriesTable }
+
+functions:
+  createDonation:
+    handler: src/handlers/donations.create
+    events:
+      - httpApi: 'POST /donations'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:PutItem
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+
+  getDonations:
+    handler: src/handlers/donations.list
+    events:
+      - httpApi: 'GET /donations'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:Scan
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+
+  createShelter:
+    handler: src/handlers/shelters.create
+    events:
+      - httpApi: 'POST /shelters'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:PutItem
+            Resource:
+              - Fn::GetAtt: [SheltersTable, Arn]
+
+  getShelters:
+    handler: src/handlers/shelters.list
+    events:
+      - httpApi: 'GET /shelters'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:Scan
+            Resource:
+              - Fn::GetAtt: [SheltersTable, Arn]
+
+  getDeliveries:
+    handler: src/handlers/deliveries.list
+    events:
+      - httpApi: 'GET /deliveries'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:Scan
+            Resource:
+              - Fn::GetAtt: [DeliveriesTable, Arn]
+
+  claimDelivery:
+    handler: src/handlers/deliveries.claim
+    events:
+      - httpApi: 'POST /deliveries/claim'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:GetItem
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+              - Fn::GetAtt: [SheltersTable, Arn]
+              - Fn::GetAtt: [DeliveriesTable, Arn]
+              - Fn::GetAtt: [VolunteersTable, Arn]
+          - Effect: Allow
+            Action: dynamodb:UpdateItem
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+              - Fn::GetAtt: [SheltersTable, Arn]
+          - Effect: Allow
+            Action: dynamodb:PutItem
+            Resource:
+              - Fn::GetAtt: [DeliveriesTable, Arn]
+          - Effect: Allow
+            Action: dynamodb:ConditionCheckItem
+            Resource:
+              - Fn::GetAtt: [VolunteersTable, Arn]
+
+  updateDelivery:
+    handler: src/handlers/deliveries.update
+    events:
+      - httpApi: 'PATCH /deliveries/status'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:GetItem
+            Resource:
+              - Fn::GetAtt: [SheltersTable, Arn]
+              - Fn::GetAtt: [DeliveriesTable, Arn]
+          - Effect: Allow
+            Action: dynamodb:UpdateItem
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+              - Fn::GetAtt: [SheltersTable, Arn]
+              - Fn::GetAtt: [DeliveriesTable, Arn]
+
+  getRecommendations:
+    handler: src/handlers/allocations.list
+    events:
+      - httpApi: 'GET /allocations/recommendations'
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action: dynamodb:Scan
+            Resource:
+              - Fn::GetAtt: [DonationsTable, Arn]
+              - Fn::GetAtt: [SheltersTable, Arn]
+
+resources:
+  Resources:
+    DonationsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${sls:stage}-donations
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: donationId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: donationId
+            KeyType: HASH
+    SheltersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${sls:stage}-shelters
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: shelterId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: shelterId
+            KeyType: HASH
+    VolunteersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${sls:stage}-volunteers
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: volunteerId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: volunteerId
+            KeyType: HASH
+    DeliveriesTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${sls:stage}-deliveries
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: deliveryId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: deliveryId
+            KeyType: HASH

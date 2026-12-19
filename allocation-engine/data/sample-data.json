@@ -1,0 +1,77 @@
+{
+  "donations": [
+    {
+      "donationId": "DON001",
+      "centreId": "CTR-A",
+      "centreName": "Centre A",
+      "itemType": "blanket",
+      "totalQuantity": 60,
+      "availableQuantity": 60,
+      "reservedQuantity": 0,
+      "location": "North District"
+    },
+    {
+      "donationId": "DON002",
+      "centreId": "CTR-A",
+      "centreName": "Centre A",
+      "itemType": "jacket",
+      "totalQuantity": 20,
+      "availableQuantity": 20,
+      "reservedQuantity": 0,
+      "location": "North District"
+    },
+    {
+      "donationId": "DON003",
+      "centreId": "CTR-B",
+      "centreName": "Centre B",
+      "itemType": "blanket",
+      "totalQuantity": 40,
+      "availableQuantity": 40,
+      "reservedQuantity": 0,
+      "location": "East District"
+    },
+    {
+      "donationId": "DON004",
+      "centreId": "CTR-B",
+      "centreName": "Centre B",
+      "itemType": "jacket",
+      "totalQuantity": 30,
+      "availableQuantity": 30,
+      "reservedQuantity": 0,
+      "location": "East District"
+    }
+  ],
+  "shelters": [
+    {
+      "shelterId": "SH001",
+      "name": "Shelter A",
+      "location": "Central Avenue",
+      "requiredBlankets": 50,
+      "requiredJackets": 0,
+      "fulfilledBlankets": 0,
+      "fulfilledJackets": 0,
+      "priority": "high"
+    },
+    {
+      "shelterId": "SH002",
+      "name": "Shelter B",
+      "location": "West Park",
+      "requiredBlankets": 30,
+      "requiredJackets": 0,
+      "fulfilledBlankets": 0,
+      "fulfilledJackets": 0,
+      "priority": "medium"
+    },
+    {
+      "shelterId": "SH003",
+      "name": "Shelter C",
+      "location": "Harbor Road",
+      "requiredBlankets": 0,
+      "requiredJackets": 40,
+      "fulfilledBlankets": 0,
+      "fulfilledJackets": 0,
+      "priority": "high"
+    }
+  ],
+  "deliveries": []
+}
