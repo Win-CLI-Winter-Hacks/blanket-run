@@ -1,4 +1,4 @@
-const { createRecommendationHandler } = require('../../../allocation-engine/src');
+const { createRecommendationHandler } = require('@blanket-run/allocation-engine');
 const donations = require('../repositories/donationRepository');
 const shelters = require('../repositories/shelterRepository');
 

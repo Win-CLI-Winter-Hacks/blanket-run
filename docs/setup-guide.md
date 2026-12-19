@@ -10,6 +10,8 @@
 
    The stack creates the API, eight Lambda functions, their execution roles and four DynamoDB tables. Copy the API base URL from the deployment output. This is a demo API with public routes, so use sample data in the sandbox.
 
+   Run `npm ci` again before deploying updates to the allocation engine. The backend installs a copy of that local package for Lambda.
+
 3. In DynamoDB, open **Explore items** for `blanket-run-backend-dev-volunteers` in the deployment region. Create the following sample record in JSON view with DynamoDB JSON enabled.
 
    ```json
